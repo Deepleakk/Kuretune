@@ -327,3 +327,99 @@ fun UpdatesGlyph(color: Color, size: Dp = 18.dp) = Icon(size) { s ->
     drawLine(color, Offset(s * 0.50f, s * 0.06f), Offset(s * 0.30f, s * 0.26f), stroke, StrokeCap.Round)
     drawLine(color, Offset(s * 0.50f, s * 0.06f), Offset(s * 0.70f, s * 0.26f), stroke, StrokeCap.Round)
 }
+
+/* ---------- Layar detail koleksi ---------- */
+
+@Composable
+fun BackGlyph(color: Color, size: Dp = 20.dp) = Icon(size) { s ->
+    val stroke = Thin.dp.toPx() * 1.2f
+    drawLine(color, Offset(s * 0.84f, s * 0.5f), Offset(s * 0.16f, s * 0.5f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.16f, s * 0.5f), Offset(s * 0.44f, s * 0.22f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.16f, s * 0.5f), Offset(s * 0.44f, s * 0.78f), stroke, StrokeCap.Round)
+}
+
+@Composable
+fun DotsGlyph(color: Color, size: Dp = 20.dp) = Icon(size) { s ->
+    listOf(0.24f, 0.5f, 0.76f).forEach { x ->
+        drawCircle(color, radius = s * 0.055f, center = Offset(s * x, s * 0.5f))
+    }
+}
+
+// Nada lagu: dipakai sebagai isi petak sampul ketika gambar asli belum ada.
+@Composable
+fun MusicNoteGlyph(color: Color, size: Dp = 22.dp) = Icon(size) { s ->
+    val stroke = Thin.dp.toPx() * 1.1f
+    drawLine(color, Offset(s * 0.62f, s * 0.18f), Offset(s * 0.62f, s * 0.66f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.62f, s * 0.18f), Offset(s * 0.34f, s * 0.26f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.34f, s * 0.26f), Offset(s * 0.34f, s * 0.70f), stroke, StrokeCap.Round)
+    drawCircle(color, radius = s * 0.15f, center = Offset(s * 0.22f, s * 0.72f), style = Stroke(stroke))
+    drawCircle(color, radius = s * 0.15f, center = Offset(s * 0.50f, s * 0.66f), style = Stroke(stroke))
+}
+
+@Composable
+fun TrashGlyph(color: Color, size: Dp = 18.dp) = Icon(size) { s ->
+    val stroke = Thin.dp.toPx()
+    drawLine(color, Offset(s * 0.16f, s * 0.28f), Offset(s * 0.84f, s * 0.28f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.40f, s * 0.28f), Offset(s * 0.42f, s * 0.14f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.60f, s * 0.28f), Offset(s * 0.58f, s * 0.14f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.42f, s * 0.14f), Offset(s * 0.58f, s * 0.14f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.24f, s * 0.28f), Offset(s * 0.30f, s * 0.86f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.76f, s * 0.28f), Offset(s * 0.70f, s * 0.86f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.30f, s * 0.86f), Offset(s * 0.70f, s * 0.86f), stroke, StrokeCap.Round)
+}
+
+@Composable
+fun ShuffleGlyph(color: Color, size: Dp = 18.dp) = Icon(size) { s ->
+    val stroke = Thin.dp.toPx()
+    drawLine(color, Offset(s * 0.12f, s * 0.28f), Offset(s * 0.40f, s * 0.28f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.40f, s * 0.28f), Offset(s * 0.62f, s * 0.72f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.62f, s * 0.72f), Offset(s * 0.88f, s * 0.72f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.12f, s * 0.72f), Offset(s * 0.40f, s * 0.72f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.40f, s * 0.72f), Offset(s * 0.62f, s * 0.28f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.62f, s * 0.28f), Offset(s * 0.88f, s * 0.28f), stroke, StrokeCap.Round)
+}
+
+@Composable
+fun EditGlyph(color: Color, size: Dp = 18.dp) = Icon(size) { s ->
+    val stroke = Thin.dp.toPx()
+    val path = Path().apply {
+        moveTo(s * 0.62f, s * 0.14f)
+        lineTo(s * 0.86f, s * 0.38f)
+        lineTo(s * 0.40f, s * 0.84f)
+        lineTo(s * 0.14f, s * 0.86f)
+        lineTo(s * 0.16f, s * 0.60f)
+        close()
+    }
+    drawPath(path, color, style = Stroke(stroke))
+}
+
+@Composable
+fun LockGlyph(color: Color, size: Dp = 18.dp, closed: Boolean) = Icon(size) { s ->
+    val stroke = Thin.dp.toPx()
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(s * 0.22f, s * 0.46f),
+        size = Size(s * 0.56f, s * 0.40f),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.09f),
+        style = Stroke(stroke),
+    )
+    // Gembok terbuka: bagian atasnya digeser ke samping.
+    val arcLeft = if (closed) s * 0.34f else s * 0.46f
+    drawArc(
+        color = color,
+        startAngle = 180f,
+        sweepAngle = 180f,
+        useCenter = false,
+        topLeft = Offset(arcLeft, s * 0.18f),
+        size = Size(s * 0.32f, s * 0.34f),
+        style = Stroke(stroke, cap = StrokeCap.Round),
+    )
+}
+
+// Dua garis untuk menggeser urutan, bukan satu titik.
+@Composable
+fun HandleGlyph(color: Color, size: Dp = 18.dp) = Icon(size) { s ->
+    val stroke = Thin.dp.toPx()
+    drawLine(color, Offset(s * 0.22f, s * 0.42f), Offset(s * 0.78f, s * 0.42f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.22f, s * 0.62f), Offset(s * 0.78f, s * 0.62f), stroke, StrokeCap.Round)
+}

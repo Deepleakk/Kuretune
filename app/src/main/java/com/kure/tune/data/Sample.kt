@@ -211,3 +211,45 @@ val ListenAgain = listOf(
 )
 
 fun formatDuration(seconds: Int): String = "%d:%02d".format(seconds / 60, seconds % 60)
+
+/* ---------- Isi tiap koleksi di layar user ---------- */
+
+// Lagu-lagu untuk layar detail koleksi. Durasi diisi supaya totalnya bisa dihitung.
+val LikedSongs = listOf(
+    Item("k1", "Sinyal Malam", "Frekuensi", 5, 186),
+    Item("k2", "Peron 4", "Kamar Senja", 0, 193),
+    Item("k3", "Kopi Pagi", "Trio Selatan", 1, 245),
+    Item("k4", "Hujan di Stasiun", "Kamar Senja", 6, 214),
+    Item("k5", "Papan Tulis", "Trio Selatan", 2, 198),
+    Item("k6", "Gelombang 02", "Frekuensi", 3, 201),
+    Item("k7", "Nada Rendah", "Raka Pratama", 6, 176),
+    Item("k8", "Kabel Kusut", "Frekuensi", 1, 208),
+)
+
+val DownloadedSongs = listOf(
+    Item("d1", "Ruang Tunggu", "Kamar Senja", 2, 187),
+    Item("d2", "Pita Basah", "Nadia & Band", 5, 231),
+    Item("d3", "Sore Panjang", "Trio Selatan", 7, 212),
+    Item("d4", "Meja Kayu", "Trio Selatan", 1, 176),
+)
+
+val CachedSongs = listOf(
+    Item("c1", "Kabel Kusut", "Frekuensi", 1, 208),
+    Item("c2", "Hujan Tipis", "Trio Selatan", 7, 212),
+    Item("c3", "Rekaman Kamar", "Nadia & Band", 0, 168),
+)
+
+// Berkas lokal: durasinya tidak diketahui, jadi tidak ditampilkan.
+val LocalSongs = listOf(
+    Item("o1", "Demo 2019", "Raka Pratama", 6),
+    Item("o2", "Pita Coba-coba", "Kamar Senja", 4),
+    Item("o3", "Arsip Pribadi", "Kamar Senja", 5),
+)
+
+fun totalDurationText(count: Int, seconds: Int): String {
+    if (seconds <= 0) return "Total $count Song"
+    val h = seconds / 3600
+    val m = (seconds % 3600) / 60
+    val s = seconds % 60
+    return "Total $count Song, ${h}h ${m}m ${s}s"
+}

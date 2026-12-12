@@ -24,8 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import android.content.Context
-import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +46,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.kure.tune.data.CachedSongs
+import com.kure.tune.data.DownloadedSongs
 import com.kure.tune.data.LibraryPlaylists
+import com.kure.tune.data.LikedSongs
+import com.kure.tune.data.LocalSongs
 import com.kure.tune.data.ListenAgain
 import com.kure.tune.data.Playlist
 import com.kure.tune.data.Shelf
@@ -79,7 +80,7 @@ private enum class SortKey(val label: String) {
 // saran di beranda. Isi tab Library memakai sistem kolase: satu petak lebar di
 // atas, empat petak persegi panjang di bawahnya.
 @Composable
-fun UserScreen() {
+fun UserScreen(onOpenDetail: (CollectionDetail) -> Unit) {
     var pill by remember { mutableStateOf(UserPill.Library) }
 
     Column(
@@ -94,8 +95,8 @@ fun UserScreen() {
         Spacer(Modifier.height(22.dp))
 
         when (pill) {
-            UserPill.Library -> LibraryPane()
-            UserPill.Playlists -> PlaylistPane()
+            UserPill.Library -> LibraryPane(onOpenDetail)
+            UserPill.Playlists -> PlaylistPane(onOpenDetail)
         }
     }
 }
@@ -122,131 +123,28 @@ private fun Title(
 }
 
 // Kepala layar user: nama aplikasi di kiri, tombol profil di kanan.
+// Tombolnya sama persis dengan yang di masthead beranda.
 @Composable
 private fun Header() {
-    var open by remember { mutableStateOf(false) }
-    var buttonSize by remember { mutableStateOf(0) }
-
-    Box {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Title("Kurētune", size = 26.sp, weight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .onGloballyPositioned { buttonSize = it.size.height }
-                    .clip(CircleShape)
-                    .background(Palette.Card)
-                    .border(1.dp, Palette.Rule, CircleShape)
-                    .clickable { open = true },
-                contentAlignment = Alignment.Center,
-            ) {
-                UserGlyph(Palette.Ink, size = 22.dp)
-            }
-        }
-
-        if (open) {
-            Popup(
-                alignment = Alignment.TopEnd,
-                offset = IntOffset(0, buttonSize + 8),
-                onDismissRequest = { open = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                ProfilePanel()
-            }
-        }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Title("Kurētune", size = 26.sp, weight = FontWeight.Bold)
+        Spacer(Modifier.weight(1f))
+        ProfileButton()
     }
 }
 
-// Panel profil. Baris profil paling atas sengaja lebih besar dari baris lainnya.
-@Composable
-private fun ProfilePanel() {
-    val context = LocalContext.current
-
-    Column(
-        Modifier
-            .width(252.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Palette.CardHigh)
-            .border(1.dp, Palette.Rule, RoundedCornerShape(18.dp)),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(Palette.Accent.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                UserGlyph(Palette.Accent, size = 26.dp)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Title("azén", size = 17.sp, weight = FontWeight.SemiBold)
-                Text("Not signed in", color = Palette.InkDim, fontSize = 11.sp, fontFamily = Type.Ui)
-            }
-        }
-
-        Hairline()
-        PanelRow("Settings") { SettingsGlyph(Palette.InkDim, size = 18.dp) }
-        Hairline()
-        PanelRow("History") { HistoryGlyph(Palette.InkDim, size = 18.dp) }
-        Hairline()
-        PanelRow("Updates") { UpdatesGlyph(Palette.InkDim, size = 18.dp) }
-
-        // Dua label versi, diambil dari paket yang terpasang supaya selalu ikut
-        // build terakhir. Pemeriksaan rilis GitHub menyusul.
-        Row(
-            Modifier.padding(start = 44.dp, end = 14.dp, bottom = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            VersionPill("release", appVersion(context))
-            VersionPill("build", appBuild(context))
-        }
-    }
+// Pemetaan dari kartu di layar user ke isi layar koleksi.
+private fun shelfDetail(shelf: Shelf): CollectionDetail = when (shelf.kind) {
+    ShelfKind.Liked -> CollectionDetail("Liked songs", LikedSongs, shelf.tone, hasHero = true)
+    ShelfKind.Local -> CollectionDetail("Local music", LocalSongs, shelf.tone, hasHero = false)
+    ShelfKind.Downloaded -> CollectionDetail("Downloaded", DownloadedSongs, shelf.tone, hasHero = true)
+    ShelfKind.Cached -> CollectionDetail("Cached", CachedSongs, shelf.tone, hasHero = true)
 }
 
-@Composable
-private fun PanelRow(label: String, glyph: @Composable () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        glyph()
-        Spacer(Modifier.width(12.dp))
-        Text(label, color = Palette.Ink, fontSize = 13.sp, fontFamily = Type.Ui)
-    }
-}
+private fun playlistDetail(playlist: Playlist): CollectionDetail =
+    CollectionDetail(playlist.title, playlist.tracks, playlist.tone, hasHero = true)
 
-@Composable
-private fun VersionPill(name: String, value: String) {
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Palette.Card)
-            .border(1.dp, Palette.Hair, RoundedCornerShape(50))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(name, color = Palette.InkDim, fontSize = 9.sp, fontFamily = Type.Ui)
-        Spacer(Modifier.width(5.dp))
-        Text(value, color = Palette.Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, fontFamily = Type.Ui)
-    }
-}
-
-@Composable
-private fun Hairline() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Hair))
-}
-
-private fun appVersion(context: Context): String = runCatching {
-    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "-"
-}.getOrDefault("-")
-
-private fun appBuild(context: Context): String = runCatching {
-    val info = context.packageManager.getPackageInfo(context.packageName, 0)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
-}.getOrDefault(0L).toString()
+private val TopListDetail = CollectionDetail("Top list", TopList, hasHero = false)
 
 @Composable
 private fun PillTabs(selected: UserPill, onSelect: (UserPill) -> Unit) {
@@ -286,11 +184,11 @@ private fun SectionHead(text: String, glyph: @Composable (Color) -> Unit) {
 /* ---------- Tab Library ---------- */
 
 @Composable
-private fun LibraryPane() {
+private fun LibraryPane(onOpenDetail: (CollectionDetail) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        TopListCard()
+        TopListCard { onOpenDetail(TopListDetail) }
         Spacer(Modifier.height(10.dp))
-        ShelfGrid(Shelves)
+        ShelfGrid(Shelves, onOpenDetail)
         Spacer(Modifier.height(28.dp))
 
         SectionHead("Recently played", glyph = { ClockGlyph(it, size = 19.dp) })
@@ -304,10 +202,9 @@ private fun LibraryPane() {
 
 // Petak lebar penuh: nomor urut, sampul kecil, judul, durasi.
 @Composable
-private fun TopListCard() {
-    // Lima lagu dulu; sisanya dibuka lewat baris di bawah kartu.
-    var expanded by remember { mutableStateOf(false) }
-    val shown = if (expanded) TopList else TopList.take(5)
+private fun TopListCard(onSeeAll: () -> Unit) {
+    // Lima lagu dulu; sisanya dibuka di layar daftar penuh.
+    val shown = TopList.take(5)
 
     Column(
         Modifier
@@ -351,12 +248,12 @@ private fun TopListCard() {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable { expanded = !expanded }
+                .clickable(onClick = onSeeAll)
                 .padding(top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                if (expanded) "Show less" else "See all ${TopList.size} songs",
+                "See all ${TopList.size} songs",
                 color = Palette.Accent,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -370,11 +267,13 @@ private fun TopListCard() {
 
 // Empat petak sisanya: 2x2, persegi panjang, ikon di kiri lalu nama di kanan ikon.
 @Composable
-private fun ShelfGrid(shelves: List<Shelf>) {
+private fun ShelfGrid(shelves: List<Shelf>, onOpen: (CollectionDetail) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         shelves.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { shelf -> ShelfCard(shelf, Modifier.weight(1f).height(92.dp)) }
+                pair.forEach { shelf ->
+                    ShelfCard(shelf, Modifier.weight(1f).height(92.dp)) { onOpen(shelfDetail(shelf)) }
+                }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
@@ -382,9 +281,10 @@ private fun ShelfGrid(shelves: List<Shelf>) {
 }
 
 @Composable
-private fun ShelfCard(shelf: Shelf, modifier: Modifier) {
+private fun ShelfCard(shelf: Shelf, modifier: Modifier, onClick: () -> Unit) {
     Row(
         modifier
+            .clickable(onClick = onClick)
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.92f))
             .padding(horizontal = 12.dp),
@@ -468,7 +368,7 @@ private fun GitHubCard() {
 /* ---------- Tab Playlists ---------- */
 
 @Composable
-private fun PlaylistPane() {
+private fun PlaylistPane(onOpenDetail: (CollectionDetail) -> Unit) {
     var view by rememberSaveable { mutableStateOf(PlaylistView.List) }
     var sortKey by rememberSaveable { mutableStateOf(SortKey.Name) }
     var ascending by rememberSaveable { mutableStateOf(true) }
@@ -516,10 +416,12 @@ private fun PlaylistPane() {
         } else {
             when (view) {
                 PlaylistView.List -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    shown.forEach { PlaylistRow(it) }
+                    shown.forEach { playlist ->
+                        PlaylistRow(playlist) { onOpenDetail(playlistDetail(playlist)) }
+                    }
                 }
-                PlaylistView.Grid2 -> PlaylistGrid(shown, columns = 2)
-                PlaylistView.Grid3 -> PlaylistGrid(shown, columns = 3)
+                PlaylistView.Grid2 -> PlaylistGrid(shown, columns = 2) { onOpenDetail(playlistDetail(it)) }
+                PlaylistView.Grid3 -> PlaylistGrid(shown, columns = 3) { onOpenDetail(playlistDetail(it)) }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -527,12 +429,12 @@ private fun PlaylistPane() {
 }
 
 @Composable
-private fun PlaylistGrid(playlists: List<Playlist>, columns: Int) {
+private fun PlaylistGrid(playlists: List<Playlist>, columns: Int, onOpen: (Playlist) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         playlists.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { playlist ->
-                    Box(Modifier.weight(1f)) { PlaylistGridCard(playlist) }
+                    Box(Modifier.weight(1f)) { PlaylistGridCard(playlist) { onOpen(playlist) } }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -686,10 +588,11 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun PlaylistRow(playlist: Playlist) {
+private fun PlaylistRow(playlist: Playlist, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.92f))
             .padding(12.dp),
@@ -706,10 +609,11 @@ private fun PlaylistRow(playlist: Playlist) {
 }
 
 @Composable
-private fun PlaylistGridCard(playlist: Playlist) {
+private fun PlaylistGridCard(playlist: Playlist, onClick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.92f))
             .padding(8.dp),

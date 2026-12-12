@@ -1,5 +1,6 @@
 package com.kure.tune.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -87,6 +88,7 @@ fun KuretuneApp() {
     var nowPlaying by remember { mutableStateOf<Item?>(null) }
     var miniVisible by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
+    var detail by remember { mutableStateOf<CollectionDetail?>(null) }
 
     fun open(item: Item) {
         nowPlaying = item
@@ -100,6 +102,9 @@ fun KuretuneApp() {
         if (index < 0) return
         nowPlaying = queue[(index + delta + queue.size) % queue.size]
     }
+
+    // Tombol kembali perangkat menutup layar koleksi lebih dulu.
+    BackHandler(enabled = detail != null) { detail = null }
 
     Box(Modifier.fillMaxSize()) {
         // Latar: 35% atas hijau, 65% bawah gelap. Bukan hitam pekat.
@@ -123,11 +128,32 @@ fun KuretuneApp() {
                     title = "Search",
                     note = "Searching arrives with the data layer. For now everything lives on Home.",
                 )
-                Tab.User -> UserScreen()
+                Tab.User -> UserScreen(onOpenDetail = { detail = it })
             }
         }
 
-        // Mini player sengaja digambar sebelum dock: panelnya tumbuh dari balik dock.
+        // Dock melayang: jarak 15 dp dari bawah, ditambah ruang tombol sistem.
+        FloatingDock(
+            selected = tab,
+            onSelect = { tab = it },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 15.dp),
+        )
+
+        // Layar koleksi menutupi seluruh layar, termasuk dock.
+        detail?.let { current ->
+            CollectionScreen(
+                detail = current,
+                onBack = { detail = null },
+                onOpen = ::open,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        // Mini player digambar paling akhir supaya tetap terlihat di atas layar
+        // koleksi, dan naik ke atas dock hanya ketika dock ikut terlihat.
         nowPlaying?.let { item ->
             MiniPlayer(
                 item = item,
@@ -141,19 +167,9 @@ fun KuretuneApp() {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = 89.dp),
+                    .padding(bottom = if (detail != null) 16.dp else 89.dp),
             )
         }
-
-        // Dock melayang: jarak 15 dp dari bawah, ditambah ruang tombol sistem.
-        FloatingDock(
-            selected = tab,
-            onSelect = { tab = it },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 15.dp),
-        )
     }
 }
 
@@ -262,15 +278,8 @@ private fun Masthead() {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        Box(
-            modifier = Modifier
-                .size(Dimens.touch)
-                .clip(CircleShape)
-                .background(Palette.Card),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("U", color = Palette.InkDim, fontSize = Dimens.itemSub, fontFamily = Type.Display)
-        }
+        // Tombol yang sama persis dengan yang di layar user.
+        ProfileButton()
     }
 }
 
