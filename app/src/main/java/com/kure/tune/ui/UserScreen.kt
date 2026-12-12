@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import android.content.Context
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -65,8 +69,10 @@ private enum class PlaylistView { List, Grid2, Grid3 }
 
 private enum class SortKey(val label: String) {
     Name("Name"),
+    Artist("Artist"),
     Added("Date added"),
     Tracks("Track count"),
+    LastPlayed("Last played"),
 }
 
 // Layar user. Pil di bawah judul berlaku sebagai tab, bentuknya sama dengan pil
@@ -80,9 +86,9 @@ fun UserScreen() {
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 120.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 120.dp),
     ) {
-        Title("Kurētune", size = 26.sp, weight = FontWeight.Bold)
+        Header()
         Spacer(Modifier.height(14.dp))
         PillTabs(pill) { pill = it }
         Spacer(Modifier.height(22.dp))
@@ -114,6 +120,133 @@ private fun Title(
         overflow = TextOverflow.Ellipsis,
     )
 }
+
+// Kepala layar user: nama aplikasi di kiri, tombol profil di kanan.
+@Composable
+private fun Header() {
+    var open by remember { mutableStateOf(false) }
+    var buttonSize by remember { mutableStateOf(0) }
+
+    Box {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Title("Kurētune", size = 26.sp, weight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .onGloballyPositioned { buttonSize = it.size.height }
+                    .clip(CircleShape)
+                    .background(Palette.Card)
+                    .border(1.dp, Palette.Rule, CircleShape)
+                    .clickable { open = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                UserGlyph(Palette.Ink, size = 22.dp)
+            }
+        }
+
+        if (open) {
+            Popup(
+                alignment = Alignment.TopEnd,
+                offset = IntOffset(0, buttonSize + 8),
+                onDismissRequest = { open = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                ProfilePanel()
+            }
+        }
+    }
+}
+
+// Panel profil. Baris profil paling atas sengaja lebih besar dari baris lainnya.
+@Composable
+private fun ProfilePanel() {
+    val context = LocalContext.current
+
+    Column(
+        Modifier
+            .width(252.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Palette.CardHigh)
+            .border(1.dp, Palette.Rule, RoundedCornerShape(18.dp)),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(Palette.Accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                UserGlyph(Palette.Accent, size = 26.dp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Title("azén", size = 17.sp, weight = FontWeight.SemiBold)
+                Text("Not signed in", color = Palette.InkDim, fontSize = 11.sp, fontFamily = Type.Ui)
+            }
+        }
+
+        Hairline()
+        PanelRow("Settings") { SettingsGlyph(Palette.InkDim, size = 18.dp) }
+        Hairline()
+        PanelRow("History") { HistoryGlyph(Palette.InkDim, size = 18.dp) }
+        Hairline()
+        PanelRow("Updates") { UpdatesGlyph(Palette.InkDim, size = 18.dp) }
+
+        // Dua label versi, diambil dari paket yang terpasang supaya selalu ikut
+        // build terakhir. Pemeriksaan rilis GitHub menyusul.
+        Row(
+            Modifier.padding(start = 44.dp, end = 14.dp, bottom = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            VersionPill("release", appVersion(context))
+            VersionPill("build", appBuild(context))
+        }
+    }
+}
+
+@Composable
+private fun PanelRow(label: String, glyph: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        glyph()
+        Spacer(Modifier.width(12.dp))
+        Text(label, color = Palette.Ink, fontSize = 13.sp, fontFamily = Type.Ui)
+    }
+}
+
+@Composable
+private fun VersionPill(name: String, value: String) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Palette.Card)
+            .border(1.dp, Palette.Hair, RoundedCornerShape(50))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, color = Palette.InkDim, fontSize = 9.sp, fontFamily = Type.Ui)
+        Spacer(Modifier.width(5.dp))
+        Text(value, color = Palette.Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, fontFamily = Type.Ui)
+    }
+}
+
+@Composable
+private fun Hairline() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Hair))
+}
+
+private fun appVersion(context: Context): String = runCatching {
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "-"
+}.getOrDefault("-")
+
+private fun appBuild(context: Context): String = runCatching {
+    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
+}.getOrDefault(0L).toString()
 
 @Composable
 private fun PillTabs(selected: UserPill, onSelect: (UserPill) -> Unit) {
@@ -172,24 +305,28 @@ private fun LibraryPane() {
 // Petak lebar penuh: nomor urut, sampul kecil, judul, durasi.
 @Composable
 private fun TopListCard() {
+    // Lima lagu dulu; sisanya dibuka lewat baris di bawah kartu.
+    var expanded by remember { mutableStateOf(false) }
+    val shown = if (expanded) TopList else TopList.take(5)
+
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.92f))
-            .padding(14.dp),
+            .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TrendGlyph(Palette.Accent, size = 20.dp)
-            Spacer(Modifier.width(9.dp))
-            Title("Top list", size = 17.sp, weight = FontWeight.SemiBold)
+            TrendGlyph(Palette.Accent, size = 22.dp)
+            Spacer(Modifier.width(10.dp))
+            Title("Top list", size = 19.sp, weight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             Text("This week", color = Palette.InkDim, fontSize = 11.sp, fontFamily = Type.Ui)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(14.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Hair))
-        Spacer(Modifier.height(6.dp))
-        TopList.forEachIndexed { index, item ->
+        Spacer(Modifier.height(8.dp))
+        shown.forEachIndexed { index, item ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "${index + 1}",
@@ -207,6 +344,26 @@ private fun TopListCard() {
                 }
                 Text(formatDuration(item.durationSec), color = Palette.InkDim, fontSize = 11.sp, fontFamily = Type.Ui)
             }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Hair))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .padding(top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (expanded) "Show less" else "See all ${TopList.size} songs",
+                color = Palette.Accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = Type.Ui,
+            )
+            Spacer(Modifier.weight(1f))
+            ArrowRightGlyph(Palette.Accent, size = 16.dp)
         }
     }
 }
@@ -285,7 +442,7 @@ private fun GitHubCard() {
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Title("Like this project?", size = 16.sp, weight = FontWeight.SemiBold)
-                Text("Kurētune is open source on GitHub.", color = Palette.InkDim, fontSize = 11.sp, fontFamily = Type.Ui)
+                Text("Don't forget to give this project a star.", color = Palette.InkDim, fontSize = 11.sp, fontFamily = Type.Ui)
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -320,8 +477,10 @@ private fun PlaylistPane() {
     val shown = remember(sortKey, ascending, query) {
         val comparator: Comparator<Playlist> = when (sortKey) {
             SortKey.Name -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+            SortKey.Artist -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.author }
             SortKey.Added -> compareBy { it.addedDaysAgo }
             SortKey.Tracks -> compareBy { it.trackCount }
+            SortKey.LastPlayed -> compareBy { it.lastPlayedDaysAgo }
         }
         val needle = query.trim()
         LibraryPlaylists
@@ -422,7 +581,10 @@ private fun SortControl(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                Modifier.clickable { open = true }.padding(start = 13.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
+                Modifier
+                    .clickable { open = true }
+                    .widthIn(min = 170.dp)
+                    .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Sort by · ${sortKey.label}", color = Palette.Ink, fontSize = 12.sp, fontFamily = Type.Ui)
@@ -441,6 +603,7 @@ private fun SortControl(
             ) {
                 Column(
                     Modifier
+                        .width(238.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(Palette.CardHigh)
                         .border(1.dp, Palette.Rule, RoundedCornerShape(14.dp))

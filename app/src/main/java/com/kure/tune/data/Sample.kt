@@ -20,6 +20,7 @@ data class Playlist(
     val tracks: List<Item>,
     val addedDaysAgo: Int = 0,
     val trackCount: Int = tracks.size,
+    val lastPlayedDaysAgo: Int = 0,
 )
 
 // Kartu koleksi di layar user.
@@ -40,25 +41,49 @@ val Shelves = listOf(
     Shelf("s4", "Cached", "93 songs", 2, ShelfKind.Cached),
 )
 
+// Lima lagu pertama yang tampil di kartu Top list; sisanya dibuka lewat See all.
 val TopList = listOf(
     Item("t1", "Sinyal Malam", "Frekuensi", 5, 186),
     Item("t2", "Peron 4", "Kamar Senja", 0, 193),
     Item("t3", "Kopi Pagi", "Trio Selatan", 1, 245),
     Item("t4", "Hujan di Stasiun", "Kamar Senja", 6, 214),
+    Item("t5", "Papan Tulis", "Trio Selatan", 2, 198),
+    Item("t6", "Gelombang 02", "Frekuensi", 3, 201),
+    Item("t7", "Nada Rendah", "Raka Pratama", 6, 176),
+    Item("t8", "Kabel Kusut", "Frekuensi", 1, 208),
+    Item("t9", "Ruang Tunggu", "Kamar Senja", 2, 187),
+)
+
+// Riwayat dengar. Bagian "Recently played" di beranda baru muncul kalau sudah
+// ada riwayat (pernah memutar satu lagu) atau sudah masuk akun.
+const val HasHistory = true
+
+val RecentHistory = listOf(
+    Item("h1", "Sinyal Malam", "Frekuensi", 5, 186),
+    Item("h2", "Peron 4", "Kamar Senja", 0, 193),
+    Item("h3", "Kopi Pagi", "Trio Selatan", 1, 245),
+    Item("h4", "Hujan di Stasiun", "Kamar Senja", 6, 214),
+    Item("h5", "Papan Tulis", "Trio Selatan", 2, 198),
+    Item("h6", "Gelombang 02", "Frekuensi", 3, 201),
+    Item("h7", "Nada Rendah", "Raka Pratama", 6, 176),
+    Item("h8", "Kabel Kusut", "Frekuensi", 1, 208),
+    Item("h9", "Ruang Tunggu", "Kamar Senja", 2, 187),
+    Item("h10", "Pita Basah", "Nadia & Band", 5, 231),
+    Item("h11", "Sore Panjang", "Trio Selatan", 7, 212),
 )
 
 // Daftar playlist di tab Playlists. Sebagian dipakai juga di beranda.
 val LibraryPlaylists = listOf(
-    Playlist("lp1", "Late Shift", "Kamar Senja", 1, TopList, addedDaysAgo = 2, trackCount = 42),
-    Playlist("lp2", "NCS Essentials", "NoCopyrightSounds", 3, TopList, addedDaysAgo = 9, trackCount = 128),
-    Playlist("lp3", "Sunday Slow", "Trio Selatan", 6, TopList, addedDaysAgo = 5, trackCount = 27),
-    Playlist("lp4", "Warehouse Finds", "Frekuensi", 4, TopList, addedDaysAgo = 21, trackCount = 64),
-    Playlist("lp5", "Rainy Window", "Kamar Senja", 5, TopList, addedDaysAgo = 34, trackCount = 18),
-    Playlist("lp6", "Analog Funk", "Frekuensi", 7, TopList, addedDaysAgo = 1, trackCount = 51),
-    Playlist("lp7", "Quiet Hours", "Nadia & Band", 0, TopList, addedDaysAgo = 12, trackCount = 9),
-    Playlist("lp8", "Kaset Lama", "Raka Pratama", 2, TopList, addedDaysAgo = 60, trackCount = 73),
-    Playlist("lp9", "Studio Notes", "Nadia & Band", 6, TopList, addedDaysAgo = 7, trackCount = 36),
-    Playlist("lp10", "Night Drive", "Elektronomia", 3, TopList, addedDaysAgo = 16, trackCount = 112),
+    Playlist("lp1", "Late Shift", "Kamar Senja", 1, TopList, addedDaysAgo = 2, trackCount = 42, lastPlayedDaysAgo = 1),
+    Playlist("lp2", "NCS Essentials", "NoCopyrightSounds", 3, TopList, addedDaysAgo = 9, trackCount = 128, lastPlayedDaysAgo = 6),
+    Playlist("lp3", "Sunday Slow", "Trio Selatan", 6, TopList, addedDaysAgo = 5, trackCount = 27, lastPlayedDaysAgo = 12),
+    Playlist("lp4", "Warehouse Finds", "Frekuensi", 4, TopList, addedDaysAgo = 21, trackCount = 64, lastPlayedDaysAgo = 30),
+    Playlist("lp5", "Rainy Window", "Kamar Senja", 5, TopList, addedDaysAgo = 34, trackCount = 18, lastPlayedDaysAgo = 3),
+    Playlist("lp6", "Analog Funk", "Frekuensi", 7, TopList, addedDaysAgo = 1, trackCount = 51, lastPlayedDaysAgo = 40),
+    Playlist("lp7", "Quiet Hours", "Nadia & Band", 0, TopList, addedDaysAgo = 12, trackCount = 9, lastPlayedDaysAgo = 9),
+    Playlist("lp8", "Kaset Lama", "Raka Pratama", 2, TopList, addedDaysAgo = 60, trackCount = 73, lastPlayedDaysAgo = 18),
+    Playlist("lp9", "Studio Notes", "Nadia & Band", 6, TopList, addedDaysAgo = 7, trackCount = 36, lastPlayedDaysAgo = 0),
+    Playlist("lp10", "Night Drive", "Elektronomia", 3, TopList, addedDaysAgo = 16, trackCount = 112, lastPlayedDaysAgo = 2),
 )
 
 // Penyanyi untuk rel bulat di beranda.

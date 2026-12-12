@@ -229,3 +229,101 @@ fun CheckGlyph(color: Color, size: Dp = 16.dp) = Icon(size) { s ->
     drawLine(color, Offset(s * 0.18f, s * 0.54f), Offset(s * 0.42f, s * 0.78f), stroke, StrokeCap.Round)
     drawLine(color, Offset(s * 0.42f, s * 0.78f), Offset(s * 0.84f, s * 0.26f), stroke, StrokeCap.Round)
 }
+
+/* ---------- Kontrol pemutar ---------- */
+
+@Composable
+fun PrevGlyph(color: Color, size: Dp = 18.dp) = Icon(size) { s ->
+    val stroke = Thin.dp.toPx() * 1.2f
+    drawLine(color, Offset(s * 0.24f, s * 0.16f), Offset(s * 0.24f, s * 0.84f), stroke, StrokeCap.Round)
+    val path = Path().apply {
+        moveTo(s * 0.80f, s * 0.18f)
+        lineTo(s * 0.80f, s * 0.82f)
+        lineTo(s * 0.36f, s * 0.50f)
+        close()
+    }
+    drawPath(path, color)
+}
+
+@Composable
+fun NextGlyph(color: Color, size: Dp = 18.dp) = Icon(size) { s ->
+    val stroke = Thin.dp.toPx() * 1.2f
+    drawLine(color, Offset(s * 0.76f, s * 0.16f), Offset(s * 0.76f, s * 0.84f), stroke, StrokeCap.Round)
+    val path = Path().apply {
+        moveTo(s * 0.20f, s * 0.18f)
+        lineTo(s * 0.20f, s * 0.82f)
+        lineTo(s * 0.64f, s * 0.50f)
+        close()
+    }
+    drawPath(path, color)
+}
+
+@Composable
+fun PauseGlyph(color: Color, size: Dp = 18.dp) = Icon(size) { s ->
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(s * 0.26f, s * 0.16f),
+        size = Size(s * 0.16f, s * 0.68f),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.06f),
+    )
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(s * 0.58f, s * 0.16f),
+        size = Size(s * 0.16f, s * 0.68f),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.06f),
+    )
+}
+
+@Composable
+fun ArrowRightGlyph(color: Color, size: Dp = 18.dp) = Icon(size) { s ->
+    val stroke = Thin.dp.toPx() * 1.2f
+    drawLine(color, Offset(s * 0.16f, s * 0.50f), Offset(s * 0.84f, s * 0.50f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.84f, s * 0.50f), Offset(s * 0.58f, s * 0.24f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.84f, s * 0.50f), Offset(s * 0.58f, s * 0.76f), stroke, StrokeCap.Round)
+}
+
+/* ---------- Ikon panel profil ---------- */
+
+// Setelan: tiga garis dengan tombol geser.
+@Composable
+fun SettingsGlyph(color: Color, size: Dp = 18.dp) = Icon(size) { s ->
+    val stroke = Thin.dp.toPx()
+    listOf(0.24f to 0.34f, 0.50f to 0.68f, 0.76f to 0.44f).forEach { (y, knob) ->
+        drawLine(color, Offset(s * 0.14f, s * y), Offset(s * 0.86f, s * y), stroke, StrokeCap.Round)
+        drawCircle(color, radius = stroke * 1.6f, center = Offset(s * knob, s * y))
+    }
+}
+
+@Composable
+fun HistoryGlyph(color: Color, size: Dp = 18.dp) = Icon(size) { s ->
+    val stroke = Thin.dp.toPx()
+    drawArc(
+        color = color,
+        startAngle = 30f,
+        sweepAngle = 300f,
+        useCenter = false,
+        topLeft = Offset(s * 0.16f, s * 0.16f),
+        size = Size(s * 0.68f, s * 0.68f),
+        style = Stroke(stroke, cap = StrokeCap.Round),
+    )
+    drawLine(color, Offset(s * 0.50f, s * 0.30f), Offset(s * 0.50f, s * 0.52f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.50f, s * 0.52f), Offset(s * 0.66f, s * 0.62f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.16f, s * 0.34f), Offset(s * 0.16f, s * 0.66f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.16f, s * 0.66f), Offset(s * 0.48f, s * 0.66f), stroke, StrokeCap.Round)
+}
+
+// Pembaruan: kotak aplikasi dengan panah naik, tanda ada versi baru.
+@Composable
+fun UpdatesGlyph(color: Color, size: Dp = 18.dp) = Icon(size) { s ->
+    val stroke = Thin.dp.toPx()
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(s * 0.18f, s * 0.46f),
+        size = Size(s * 0.64f, s * 0.42f),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.10f),
+        style = Stroke(stroke),
+    )
+    drawLine(color, Offset(s * 0.50f, s * 0.44f), Offset(s * 0.50f, s * 0.06f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.50f, s * 0.06f), Offset(s * 0.30f, s * 0.26f), stroke, StrokeCap.Round)
+    drawLine(color, Offset(s * 0.50f, s * 0.06f), Offset(s * 0.70f, s * 0.26f), stroke, StrokeCap.Round)
+}

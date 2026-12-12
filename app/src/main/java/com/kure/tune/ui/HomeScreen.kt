@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.kure.tune.data.Artists
 import com.kure.tune.data.Collage
 import com.kure.tune.data.Community
+import com.kure.tune.data.HasHistory
 import com.kure.tune.data.Featured
 import com.kure.tune.data.Forgotten
 import com.kure.tune.data.Item
@@ -53,6 +54,7 @@ import com.kure.tune.data.ListenAgain
 import com.kure.tune.data.Mixes
 import com.kure.tune.data.Playlist
 import com.kure.tune.data.QuickPicks
+import com.kure.tune.data.RecentHistory
 import com.kure.tune.data.formatDuration
 import com.kure.tune.data.randomPills
 import kotlin.random.Random
@@ -76,8 +78,28 @@ private sealed interface HomeSection {
 fun KuretuneApp() {
     var tab by remember { mutableStateOf(Tab.Home) }
 
-    // Urutan bagian diacak tiap aplikasi dibuka, kecuali yang pertama dan terakhir.
-    val order = remember { shuffledSections() }
+    // Urutan bagian tengah diacak tiap aplikasi dibuka.
+    val order = remember { shuffledMiddle() }
+
+    // Sementara belum ada pemutar besar: setiap kartu yang ditekan membuka mini
+    // player, dan tombol previous/next berjalan pada satu daftar lagu contoh.
+    val queue = remember { playbackQueue() }
+    var nowPlaying by remember { mutableStateOf<Item?>(null) }
+    var miniVisible by remember { mutableStateOf(false) }
+    var isPlaying by remember { mutableStateOf(false) }
+
+    fun open(item: Item) {
+        nowPlaying = item
+        isPlaying = true
+        miniVisible = true
+    }
+
+    fun step(delta: Int) {
+        val current = nowPlaying ?: return
+        val index = queue.indexOfFirst { it.id == current.id }
+        if (index < 0) return
+        nowPlaying = queue[(index + delta + queue.size) % queue.size]
+    }
 
     Box(Modifier.fillMaxSize()) {
         // Latar: 35% atas hijau, 65% bawah gelap. Bukan hitam pekat.
@@ -96,13 +118,31 @@ fun KuretuneApp() {
 
         Box(Modifier.fillMaxSize().statusBarsPadding()) {
             when (tab) {
-                Tab.Home -> HomeContent(order)
+                Tab.Home -> HomeContent(order, onOpen = ::open, onSeeAll = { tab = Tab.User })
                 Tab.Search -> PlaceholderScreen(
                     title = "Search",
                     note = "Searching arrives with the data layer. For now everything lives on Home.",
                 )
                 Tab.User -> UserScreen()
             }
+        }
+
+        // Mini player sengaja digambar sebelum dock: panelnya tumbuh dari balik dock.
+        nowPlaying?.let { item ->
+            MiniPlayer(
+                item = item,
+                visible = miniVisible,
+                isPlaying = isPlaying,
+                onPrev = { step(-1) },
+                onNext = { step(1) },
+                onTogglePlay = { isPlaying = !isPlaying },
+                onDismiss = { miniVisible = false },
+                onClosed = { nowPlaying = null },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 89.dp),
+            )
         }
 
         // Dock melayang: jarak 15 dp dari bawah, ditambah ruang tombol sistem.
@@ -117,20 +157,23 @@ fun KuretuneApp() {
     }
 }
 
-private fun shuffledSections(): List<HomeSection> {
-    val middle = listOf(
-        HomeSection.PlaylistList,
-        HomeSection.Collage,
-        HomeSection.Songs,
-        HomeSection.ForgottenRail,
-        HomeSection.ArtistRail,
-        HomeSection.MixGrid,
-    ).shuffled(Random)
-    return listOf(HomeSection.Hero) + middle + HomeSection.WideRail
-}
+private fun playbackQueue(): List<Item> =
+    (Featured + RecentHistory + Collage + QuickPicks + ListenAgain + Forgotten + Mixes)
+        .distinctBy { it.id }
+
+// Hanya bagian tengah yang diacak. Made for you selalu di atas, Listen again
+// selalu di bawah, dan Recently played punya tempat tetap setelah Made for you.
+private fun shuffledMiddle(): List<HomeSection> = listOf(
+    HomeSection.PlaylistList,
+    HomeSection.Collage,
+    HomeSection.Songs,
+    HomeSection.ForgottenRail,
+    HomeSection.ArtistRail,
+    HomeSection.MixGrid,
+).shuffled(Random)
 
 @Composable
-private fun HomeContent(order: List<HomeSection>) {
+private fun HomeContent(order: List<HomeSection>, onOpen: (Item) -> Unit, onSeeAll: () -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 110.dp),
@@ -140,43 +183,54 @@ private fun HomeContent(order: List<HomeSection>) {
         item { PillRow() }
         item { Spacer(Modifier.height(24.dp)) }
 
+        // Tetap paling atas.
+        item { SectionLabel("Made for you") }
+        item { HeroCarousel(onOpen) }
+        item { Spacer(Modifier.height(28.dp)) }
+
+        // Tempat tetap, tapi baru muncul kalau sudah ada riwayat dengar atau
+        // sudah masuk akun.
+        if (HasHistory) {
+            item { SectionLabel("Recently played") }
+            item { RecentRail(onOpen, onSeeAll) }
+            item { Spacer(Modifier.height(28.dp)) }
+        }
+
         order.forEach { section ->
             when (section) {
-                HomeSection.Hero -> {
-                    item { SectionLabel("Made for you") }
-                    item { HeroCarousel() }
-                }
+                HomeSection.Hero -> Unit
                 HomeSection.PlaylistList -> {
                     item { SectionLabel("From the community") }
-                    item { CommunityRow(Community) }
+                    item { CommunityRow(Community, onOpen) }
                 }
                 HomeSection.Collage -> {
                     item { SectionLabel("Mixed shelf") }
-                    item { CollageGrid(Collage) }
+                    item { CollageGrid(Collage, onOpen) }
                 }
                 HomeSection.Songs -> {
                     item { SectionLabel("Quick picks") }
-                    item { SongRows(QuickPicks) }
+                    item { SongRows(QuickPicks, onOpen) }
                 }
                 HomeSection.ForgottenRail -> {
                     item { SectionLabel("Forgotten playlists") }
-                    item { NarrowRail(Forgotten) }
+                    item { NarrowRail(Forgotten, onOpen) }
                 }
                 HomeSection.ArtistRail -> {
-                    item { SectionLabel("Artists you play") }
+                    item { SectionLabel("Artists you may know") }
                     item { ArtistRail() }
                 }
                 HomeSection.MixGrid -> {
                     item { SectionLabel("Mixes for tonight") }
-                    item { MixGrid() }
+                    item { MixGrid(onOpen) }
                 }
-                HomeSection.WideRail -> {
-                    item { SectionLabel("Listen again") }
-                    item { WideRail(ListenAgain) }
-                }
+                HomeSection.WideRail -> Unit
             }
             item { Spacer(Modifier.height(28.dp)) }
         }
+
+        // Tetap paling bawah.
+        item { SectionLabel("Listen again") }
+        item { WideRail(ListenAgain, onOpen) }
     }
 }
 
@@ -264,9 +318,13 @@ private fun Thumb(tone: Int, modifier: Modifier, shape: Int = 10) {
 }
 
 @Composable
-private fun TrackRow(item: Item, thumb: Dp = 40.dp) {
+private fun TrackRow(item: Item, thumb: Dp = 40.dp, onOpen: (Item) -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onOpen(item) }
+            .padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Thumb(item.tone, Modifier.size(thumb), shape = 8)
@@ -284,14 +342,15 @@ private fun TrackRow(item: Item, thumb: Dp = 40.dp) {
 /* ---------- 1. Sorotan besar (16:9) ---------- */
 
 @Composable
-private fun HeroCarousel() {
+private fun HeroCarousel(onOpen: (Item) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(Featured) { item ->
             Column(
                 Modifier
                     .fillParentMaxWidth(0.88f)
                     .clip(RoundedCornerShape(Dimens.radius))
-                    .background(Palette.Card.copy(alpha = 0.9f)),
+                    .background(Palette.Card.copy(alpha = 0.9f))
+                    .clickable { onOpen(item) },
             ) {
                 Thumb(item.tone, Modifier.fillMaxWidth().aspectRatio(16f / 9f), shape = 0)
                 Column(Modifier.padding(start = 14.dp, top = 8.dp, bottom = 10.dp, end = 14.dp)) {
@@ -311,16 +370,20 @@ private val CommunityCardHeight = 372.dp
 // LazyRow tanpa snapping: jari berhenti di mana saja, bukan lompat ke tengah
 // kartu. Tinggi kartu dipatok supaya semua kartu sejajar walau jumlah lagunya beda.
 @Composable
-private fun CommunityRow(playlists: List<Playlist>) {
+private fun CommunityRow(playlists: List<Playlist>, onOpen: (Item) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(playlists) { playlist ->
-            PlaylistCard(playlist, Modifier.width(CommunityCardWidth).height(CommunityCardHeight))
+            PlaylistCard(
+                playlist = playlist,
+                modifier = Modifier.width(CommunityCardWidth).height(CommunityCardHeight),
+                onOpen = onOpen,
+            )
         }
     }
 }
 
 @Composable
-private fun PlaylistCard(playlist: Playlist, modifier: Modifier = Modifier) {
+private fun PlaylistCard(playlist: Playlist, modifier: Modifier = Modifier, onOpen: (Item) -> Unit = {}) {
     Column(
         modifier
             .clip(RoundedCornerShape(Dimens.radius))
@@ -343,14 +406,14 @@ private fun PlaylistCard(playlist: Playlist, modifier: Modifier = Modifier) {
         // Maksimal lima lagu; ruang sisa diserap di sini supaya tombol tidak
         // bergeser saat jumlah lagunya lebih sedikit.
         Column(Modifier.weight(1f)) {
-            playlist.tracks.take(5).forEach { track -> TrackRow(track, thumb = 34.dp) }
+            playlist.tracks.take(5).forEach { track -> TrackRow(track, thumb = 34.dp, onOpen = onOpen) }
         }
 
         Spacer(Modifier.height(10.dp))
 
         // Play 70%, dua tombol lain berbagi 30%.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlayButton(Modifier.weight(7f))
+            PlayButton(Modifier.weight(7f), onClick = { playlist.tracks.firstOrNull()?.let(onOpen) })
             CircleAction(Modifier.weight(1.5f)) { DownloadGlyph(Palette.Ink) }
             CircleAction(Modifier.weight(1.5f)) { AddGlyph(Palette.Ink) }
         }
@@ -358,12 +421,13 @@ private fun PlaylistCard(playlist: Playlist, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PlayButton(modifier: Modifier) {
+private fun PlayButton(modifier: Modifier, onClick: () -> Unit) {
     Row(
         modifier
             .height(40.dp)
             .clip(RoundedCornerShape(50))
-            .background(Palette.Accent),
+            .background(Palette.Accent)
+            .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -386,13 +450,62 @@ private fun CircleAction(modifier: Modifier, glyph: @Composable () -> Unit) {
     }
 }
 
+/* ---------- Recently played (beranda, tempat tetap) ---------- */
+
+private val RecentCardWidth = 150.dp
+
+@Composable
+private fun RecentRail(onOpen: (Item) -> Unit, onSeeAll: () -> Unit) {
+    // Maksimal sepuluh lagu, lalu satu kartu penutup untuk membuka daftar penuh.
+    val shown = RecentHistory.take(10)
+
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(shown) { item ->
+            Column(
+                Modifier
+                    .width(RecentCardWidth)
+                    .clip(RoundedCornerShape(Dimens.radius))
+                    .background(Palette.Card.copy(alpha = 0.9f))
+                    .clickable { onOpen(item) },
+            ) {
+                Thumb(item.tone, Modifier.fillMaxWidth().aspectRatio(1f), shape = 0)
+                Column(Modifier.padding(start = 9.dp, end = 9.dp, top = 6.dp, bottom = 9.dp)) {
+                    Text(item.title, color = Palette.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = Type.Display, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(item.uploader, color = Palette.InkDim, fontSize = 10.sp, fontFamily = Type.Ui, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+
+        item {
+            Column(
+                Modifier
+                    .width(RecentCardWidth)
+                    .clip(RoundedCornerShape(Dimens.radius))
+                    .background(Palette.CardHigh)
+                    .clickable(onClick = onSeeAll),
+            ) {
+                Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        ArrowRightGlyph(Palette.Accent, size = 22.dp)
+                        Spacer(Modifier.height(8.dp))
+                        Text("See all", color = Palette.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = Type.Ui)
+                    }
+                }
+                Column(Modifier.padding(start = 9.dp, end = 9.dp, top = 6.dp, bottom = 9.dp)) {
+                    Text("Recently played songs", color = Palette.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = Type.Display, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
 /* ---------- 3. Kolase asimetris: 1:1, 4:3, 16:9 dalam satu blok ---------- */
 
 // Tinggi tiap petak dihitung dari lebar layar, bukan dari aspectRatio di dalam
 // baris: dengan cara itu tepi bawah petak yang bersebelahan selalu sejajar dan
 // tidak ada bidang kosong yang menganggur.
 @Composable
-private fun CollageGrid(items: List<Item>) {
+private fun CollageGrid(items: List<Item>, onOpen: (Item) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = 10.dp
         val full = maxWidth
@@ -410,30 +523,31 @@ private fun CollageGrid(items: List<Item>) {
 
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                CollageCard(items[0], Modifier.width(leftW1).height(row1H))
+                CollageCard(items[0], Modifier.width(leftW1).height(row1H), onOpen)
                 Column(
                     Modifier.width(rightW1),
                     verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    CollageCard(items[1], Modifier.fillMaxWidth().height(cell1H))
-                    CollageCard(items[2], Modifier.fillMaxWidth().height(cell1H))
+                    CollageCard(items[1], Modifier.fillMaxWidth().height(cell1H), onOpen)
+                    CollageCard(items[2], Modifier.fillMaxWidth().height(cell1H), onOpen)
                 }
             }
-            CollageCard(items[3], Modifier.fillMaxWidth().height(full * 9f / 16f))
+            CollageCard(items[3], Modifier.fillMaxWidth().height(full * 9f / 16f), onOpen)
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                CollageCard(items[4], Modifier.width(leftW3).height(row3H))
-                CollageCard(items[0], Modifier.width(rightW3).height(row3H))
+                CollageCard(items[4], Modifier.width(leftW3).height(row3H), onOpen)
+                CollageCard(items[0], Modifier.width(rightW3).height(row3H), onOpen)
             }
         }
     }
 }
 
 @Composable
-private fun CollageCard(item: Item, modifier: Modifier) {
+private fun CollageCard(item: Item, modifier: Modifier, onOpen: (Item) -> Unit) {
     Box(
         modifier
             .clip(RoundedCornerShape(Dimens.radius))
-            .background(Palette.Card.copy(alpha = 0.9f)),
+            .background(Palette.Card.copy(alpha = 0.9f))
+            .clickable { onOpen(item) },
     ) {
         Thumb(item.tone, Modifier.fillMaxSize(), shape = 0)
         Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
@@ -446,7 +560,7 @@ private fun CollageCard(item: Item, modifier: Modifier) {
 /* ---------- 4. Baris lagu kecil ---------- */
 
 @Composable
-private fun SongRows(items: List<Item>) {
+private fun SongRows(items: List<Item>, onOpen: (Item) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -454,14 +568,14 @@ private fun SongRows(items: List<Item>) {
             .background(Palette.Card.copy(alpha = 0.9f))
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        items.forEach { item -> TrackRow(item, thumb = 44.dp) }
+        items.forEach { item -> TrackRow(item, thumb = 44.dp, onOpen = onOpen) }
     }
 }
 
 /* ---------- 5. Rel sempit 4:5 ---------- */
 
 @Composable
-private fun NarrowRail(items: List<Item>) {
+private fun NarrowRail(items: List<Item>, onOpen: (Item) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(items) { item ->
             Box(
@@ -469,7 +583,8 @@ private fun NarrowRail(items: List<Item>) {
                     .width(140.dp)
                     .aspectRatio(4f / 5f)
                     .clip(RoundedCornerShape(Dimens.radius))
-                    .background(Palette.Card.copy(alpha = 0.9f)),
+                    .background(Palette.Card.copy(alpha = 0.9f))
+                    .clickable { onOpen(item) },
             ) {
                 Column {
                     Thumb(item.tone, Modifier.fillMaxWidth().aspectRatio(1f), shape = 0)
@@ -516,7 +631,7 @@ private fun ArtistRail() {
 /* ---------- Kartu 2:1 dua kolom ---------- */
 
 @Composable
-private fun MixGrid() {
+private fun MixGrid(onOpen: (Item) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Mixes.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -526,7 +641,8 @@ private fun MixGrid() {
                             .weight(1f)
                             .aspectRatio(2f)
                             .clip(RoundedCornerShape(Dimens.radius))
-                            .background(ToneColors[item.tone % ToneColors.size]),
+                            .background(ToneColors[item.tone % ToneColors.size])
+                            .clickable { onOpen(item) },
                     ) {
                         Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
                             Text(item.title, color = Palette.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = Type.Display, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -543,14 +659,15 @@ private fun MixGrid() {
 /* ---------- 6. Rel lebar 16:9 (selalu paling bawah) ---------- */
 
 @Composable
-private fun WideRail(items: List<Item>) {
+private fun WideRail(items: List<Item>, onOpen: (Item) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(items) { item ->
             Column(
                 Modifier
                     .width(200.dp)
                     .clip(RoundedCornerShape(Dimens.radius))
-                    .background(Palette.Card.copy(alpha = 0.9f)),
+                    .background(Palette.Card.copy(alpha = 0.9f))
+                    .clickable { onOpen(item) },
             ) {
                 Thumb(item.tone, Modifier.fillMaxWidth().aspectRatio(16f / 9f), shape = 0)
                 Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)) {
