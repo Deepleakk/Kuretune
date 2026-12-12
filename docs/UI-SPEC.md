@@ -216,3 +216,25 @@ Deretan pil: tanpa tanda `#`, huruf `13sp`, isinya saran acak setiap aplikasi di
 
 Latar: gradient vertikal, `#2C4A33` di atas, `#1A2B20` pada 35%, `#0E1411` pada 62%,
 `#0A0F0C` di bawah. Bukan hitam pekat.
+
+---
+
+## 9. Layar satu koleksi
+
+Dipakai untuk liked songs, cached, downloaded, isi playlist, lagu lokal, dan top list.
+
+- **Punya sampul:** kepala 1:1 selebar layar tanpa bar judul terpisah. Isi sampul
+  adalah kolase potongan lagu, maksimal empat petak: 1 lagu satu petak penuh, 2 lagu
+  bersebelahan, 3 lagu satu di atas dan dua di bawah, 4 lagu ke atas 2x2. Bagian bawah
+  sampul diberi shade menuju warna `#0E1411` supaya judul terbaca dan menyatu dengan
+  latar di bawahnya. Tombol kembali di kiri atas, search dan titik tiga di kanan atas.
+  Di dalam shade: judul, lalu `Total N Song, xh ym zs`.
+- **Tanpa sampul** (lagu lokal dan top list): hanya bar tipis berisi kembali, judul,
+  search, dan titik tiga.
+- **Tindakan** (hanya versi bersampul): ikon delete, download, shuffle, edit di kiri,
+  lalu tombol Play all selebar layar.
+- **Sortir dan tata letak** ada di dua versi. Pilihan sortir: Name, Artist, Duration,
+  dan Custom order. Custom order hanya untuk tata letak list dan punya gembok: terbuka
+  berarti tiap baris dapat gagang dua garis untuk digeser ke atas atau ke bawah,
+  tertutup berarti urutan tetap. Tata letak grid tidak boleh custom order.
+- Latar layar memakai gelap yang sama dengan wallpaper, bukan hitam bawaan.

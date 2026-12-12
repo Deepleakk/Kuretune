@@ -34,11 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -423,7 +419,7 @@ private fun PlaylistCard(playlist: Playlist, modifier: Modifier = Modifier, onOp
         // Play 70%, dua tombol lain berbagi 30%.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PlayButton(Modifier.weight(7f), onClick = { playlist.tracks.firstOrNull()?.let(onOpen) })
-            CircleAction(Modifier.weight(1.5f)) { DownloadGlyph(Palette.Ink) }
+            CircleAction(Modifier.weight(1.5f)) { DownloadTrayGlyph(Palette.Ink, size = 18.dp) }
             CircleAction(Modifier.weight(1.5f)) { AddGlyph(Palette.Ink) }
         }
     }
@@ -440,7 +436,7 @@ private fun PlayButton(modifier: Modifier, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        PlayGlyph(Palette.AccentInk)
+        PlaySolidGlyph(Palette.AccentInk, size = 14.dp)
         Spacer(Modifier.width(8.dp))
         Text("Play", color = Palette.AccentInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = Type.Ui)
     }
@@ -704,7 +700,7 @@ private fun FloatingDock(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modif
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             DockButton(selected = selected == Tab.Home, onClick = { onSelect(Tab.Home) }) {
-                HomeGlyph(if (selected == Tab.Home) Palette.Ink else Palette.InkDim)
+                HomeNavGlyph(if (selected == Tab.Home) Palette.Ink else Palette.InkDim)
             }
             SearchButton(onClick = { onSelect(Tab.Search) })
             DockButton(selected = selected == Tab.User, onClick = { onSelect(Tab.User) }) {
@@ -737,66 +733,6 @@ private fun SearchButton(onClick: () -> Unit) {
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        SearchGlyph(Palette.AccentInk)
-    }
-}
-
-/* ---------- Ikon ---------- */
-
-@Composable
-private fun HomeGlyph(color: Color) {
-    androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
-        val w = size.width
-        val h = size.height
-        val stroke = 1.7.dp.toPx()
-        drawLine(color, Offset(w * 0.14f, h * 0.46f), Offset(w * 0.5f, h * 0.16f), stroke, StrokeCap.Round)
-        drawLine(color, Offset(w * 0.5f, h * 0.16f), Offset(w * 0.86f, h * 0.46f), stroke, StrokeCap.Round)
-        drawLine(color, Offset(w * 0.22f, h * 0.42f), Offset(w * 0.22f, h * 0.84f), stroke, StrokeCap.Round)
-        drawLine(color, Offset(w * 0.78f, h * 0.42f), Offset(w * 0.78f, h * 0.84f), stroke, StrokeCap.Round)
-        drawLine(color, Offset(w * 0.22f, h * 0.84f), Offset(w * 0.78f, h * 0.84f), stroke, StrokeCap.Round)
-    }
-}
-
-@Composable
-private fun SearchGlyph(color: Color) {
-    androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
-        val stroke = 2.dp.toPx()
-        drawCircle(color, radius = size.width * 0.3f, center = Offset(size.width * 0.44f, size.height * 0.44f), style = Stroke(stroke))
-        drawLine(color, Offset(size.width * 0.66f, size.height * 0.66f), Offset(size.width * 0.88f, size.height * 0.88f), stroke, StrokeCap.Round)
-    }
-}
-
-@Composable
-private fun PlayGlyph(color: Color) {
-    androidx.compose.foundation.Canvas(Modifier.size(14.dp)) {
-        val path = androidx.compose.ui.graphics.Path().apply {
-            moveTo(size.width * 0.2f, size.height * 0.12f)
-            lineTo(size.width * 0.88f, size.height * 0.5f)
-            lineTo(size.width * 0.2f, size.height * 0.88f)
-            close()
-        }
-        drawPath(path, color)
-    }
-}
-
-@Composable
-private fun DownloadGlyph(color: Color) {
-    androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
-        val s = size.width
-        val stroke = 1.6.dp.toPx()
-        drawLine(color, Offset(s * 0.5f, s * 0.08f), Offset(s * 0.5f, s * 0.62f), stroke, StrokeCap.Round)
-        drawLine(color, Offset(s * 0.5f, s * 0.62f), Offset(s * 0.3f, s * 0.42f), stroke, StrokeCap.Round)
-        drawLine(color, Offset(s * 0.5f, s * 0.62f), Offset(s * 0.7f, s * 0.42f), stroke, StrokeCap.Round)
-        drawLine(color, Offset(s * 0.14f, s * 0.84f), Offset(s * 0.86f, s * 0.84f), stroke, StrokeCap.Round)
-    }
-}
-
-@Composable
-private fun AddGlyph(color: Color) {
-    androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
-        val s = size.width
-        val stroke = 1.6.dp.toPx()
-        drawLine(color, Offset(s * 0.5f, s * 0.14f), Offset(s * 0.5f, s * 0.86f), stroke, StrokeCap.Round)
-        drawLine(color, Offset(s * 0.14f, s * 0.5f), Offset(s * 0.86f, s * 0.5f), stroke, StrokeCap.Round)
+        SearchLineGlyph(Palette.AccentInk, size = 24.dp)
     }
 }
