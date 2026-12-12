@@ -10,13 +10,75 @@ data class Item(
     val durationSec: Int = 0,
 )
 
-// Playlist punya sampul sendiri dan daftar lagu di dalamnya.
+// Playlist punya sampul sendiri dan daftar lagu di dalamnya. Tanggal dan jumlah
+// lagu dipakai untuk mengurutkan di layar user.
 data class Playlist(
     val id: String,
     val title: String,
     val author: String,
     val tone: Int,
     val tracks: List<Item>,
+    val addedDaysAgo: Int = 0,
+    val trackCount: Int = tracks.size,
+)
+
+// Kartu koleksi di layar user.
+enum class ShelfKind { Liked, Local, Downloaded, Cached }
+
+data class Shelf(
+    val id: String,
+    val title: String,
+    val count: String,
+    val tone: Int,
+    val kind: ShelfKind,
+)
+
+val Shelves = listOf(
+    Shelf("s1", "Liked songs", "182 songs", 0, ShelfKind.Liked),
+    Shelf("s2", "Local music", "24 files", 4, ShelfKind.Local),
+    Shelf("s3", "Downloaded", "61 songs", 5, ShelfKind.Downloaded),
+    Shelf("s4", "Cached", "93 songs", 2, ShelfKind.Cached),
+)
+
+val TopList = listOf(
+    Item("t1", "Sinyal Malam", "Frekuensi", 5, 186),
+    Item("t2", "Peron 4", "Kamar Senja", 0, 193),
+    Item("t3", "Kopi Pagi", "Trio Selatan", 1, 245),
+    Item("t4", "Hujan di Stasiun", "Kamar Senja", 6, 214),
+)
+
+// Daftar playlist di tab Playlists. Sebagian dipakai juga di beranda.
+val LibraryPlaylists = listOf(
+    Playlist("lp1", "Late Shift", "Kamar Senja", 1, TopList, addedDaysAgo = 2, trackCount = 42),
+    Playlist("lp2", "NCS Essentials", "NoCopyrightSounds", 3, TopList, addedDaysAgo = 9, trackCount = 128),
+    Playlist("lp3", "Sunday Slow", "Trio Selatan", 6, TopList, addedDaysAgo = 5, trackCount = 27),
+    Playlist("lp4", "Warehouse Finds", "Frekuensi", 4, TopList, addedDaysAgo = 21, trackCount = 64),
+    Playlist("lp5", "Rainy Window", "Kamar Senja", 5, TopList, addedDaysAgo = 34, trackCount = 18),
+    Playlist("lp6", "Analog Funk", "Frekuensi", 7, TopList, addedDaysAgo = 1, trackCount = 51),
+    Playlist("lp7", "Quiet Hours", "Nadia & Band", 0, TopList, addedDaysAgo = 12, trackCount = 9),
+    Playlist("lp8", "Kaset Lama", "Raka Pratama", 2, TopList, addedDaysAgo = 60, trackCount = 73),
+    Playlist("lp9", "Studio Notes", "Nadia & Band", 6, TopList, addedDaysAgo = 7, trackCount = 36),
+    Playlist("lp10", "Night Drive", "Elektronomia", 3, TopList, addedDaysAgo = 16, trackCount = 112),
+)
+
+// Penyanyi untuk rel bulat di beranda.
+data class Artist(val name: String, val tone: Int)
+
+val Artists = listOf(
+    Artist("Kamar Senja", 0),
+    Artist("Trio Selatan", 4),
+    Artist("Frekuensi", 5),
+    Artist("Nadia & Band", 3),
+    Artist("Raka Pratama", 6),
+    Artist("Elektronomia", 2),
+)
+
+// Kartu lebar 2:1 di beranda.
+val Mixes = listOf(
+    Item("x1", "Sore Panjang", "Trio Selatan", 7),
+    Item("x2", "Kabel Kusut", "Frekuensi", 1),
+    Item("x3", "Ruang Tunggu", "Kamar Senja", 2),
+    Item("x4", "Pita Basah", "Nadia & Band", 5),
 )
 
 // Saran acak di deretan pil atas. Sengaja tidak memakai tanda #.
@@ -119,6 +181,8 @@ val ListenAgain = listOf(
     Item("l1", "Sinyal Malam", "Frekuensi", 5),
     Item("l2", "Hujan di Stasiun", "Kamar Senja", 0),
     Item("l3", "Gelombang 02", "Frekuensi", 3),
+    Item("l4", "Papan Tulis", "Trio Selatan", 2),
+    Item("l5", "Nada Rendah", "Raka Pratama", 6),
 )
 
 fun formatDuration(seconds: Int): String = "%d:%02d".format(seconds / 60, seconds % 60)

@@ -43,19 +43,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kure.tune.data.Artists
 import com.kure.tune.data.Collage
 import com.kure.tune.data.Community
 import com.kure.tune.data.Featured
 import com.kure.tune.data.Forgotten
 import com.kure.tune.data.Item
 import com.kure.tune.data.ListenAgain
+import com.kure.tune.data.Mixes
 import com.kure.tune.data.Playlist
 import com.kure.tune.data.QuickPicks
 import com.kure.tune.data.formatDuration
 import com.kure.tune.data.randomPills
 import kotlin.random.Random
 
-private enum class Tab { Home, Search, Library }
+private enum class Tab { Home, Search, User }
 
 // Bagian beranda dibuat sebagai tipe, bukan satu komposisi tetap: tiap tipe punya
 // bentuk kartu dan ritme sendiri (docs/UI-SPEC.md 8).
@@ -65,6 +67,8 @@ private sealed interface HomeSection {
     data object Collage : HomeSection
     data object Songs : HomeSection
     data object ForgottenRail : HomeSection
+    data object ArtistRail : HomeSection
+    data object MixGrid : HomeSection
     data object WideRail : HomeSection
 }
 
@@ -97,10 +101,7 @@ fun KuretuneApp() {
                     title = "Search",
                     note = "Searching arrives with the data layer. For now everything lives on Home.",
                 )
-                Tab.Library -> PlaceholderScreen(
-                    title = "Your playlists",
-                    note = "Playlists appear here after you sign in with a Google account.",
-                )
+                Tab.User -> UserScreen()
             }
         }
 
@@ -122,6 +123,8 @@ private fun shuffledSections(): List<HomeSection> {
         HomeSection.Collage,
         HomeSection.Songs,
         HomeSection.ForgottenRail,
+        HomeSection.ArtistRail,
+        HomeSection.MixGrid,
     ).shuffled(Random)
     return listOf(HomeSection.Hero) + middle + HomeSection.WideRail
 }
@@ -158,6 +161,14 @@ private fun HomeContent(order: List<HomeSection>) {
                 HomeSection.ForgottenRail -> {
                     item { SectionLabel("Forgotten playlists") }
                     item { NarrowRail(Forgotten) }
+                }
+                HomeSection.ArtistRail -> {
+                    item { SectionLabel("Artists you play") }
+                    item { ArtistRail() }
+                }
+                HomeSection.MixGrid -> {
+                    item { SectionLabel("Mixes for tonight") }
+                    item { MixGrid() }
                 }
                 HomeSection.WideRail -> {
                     item { SectionLabel("Listen again") }
@@ -294,7 +305,7 @@ private fun HeroCarousel() {
 
 /* ---------- 2. Kartu playlist: tinggi tetap, geser mendatar, tanpa titik henti ---------- */
 
-private val CommunityCardWidth = 290.dp
+private val CommunityCardWidth = 318.dp
 private val CommunityCardHeight = 372.dp
 
 // LazyRow tanpa snapping: jari berhenti di mana saja, bukan lompat ke tengah
@@ -472,6 +483,63 @@ private fun NarrowRail(items: List<Item>) {
     }
 }
 
+/* ---------- Penyanyi: rel bulat ---------- */
+
+@Composable
+private fun ArtistRail() {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        items(Artists) { artist ->
+            Column(
+                Modifier.width(84.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .background(ToneColors[artist.tone % ToneColors.size]),
+                )
+                Text(
+                    artist.name,
+                    color = Palette.InkDim,
+                    fontSize = 11.sp,
+                    fontFamily = Type.Ui,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/* ---------- Kartu 2:1 dua kolom ---------- */
+
+@Composable
+private fun MixGrid() {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Mixes.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { item ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .aspectRatio(2f)
+                            .clip(RoundedCornerShape(Dimens.radius))
+                            .background(ToneColors[item.tone % ToneColors.size]),
+                    ) {
+                        Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
+                            Text(item.title, color = Palette.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = Type.Display, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.uploader, color = Palette.InkDim, fontSize = 10.sp, fontFamily = Type.Ui, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
 /* ---------- 6. Rel lebar 16:9 (selalu paling bawah) ---------- */
 
 @Composable
@@ -513,8 +581,8 @@ private fun FloatingDock(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modif
                 HomeGlyph(if (selected == Tab.Home) Palette.Ink else Palette.InkDim)
             }
             SearchButton(onClick = { onSelect(Tab.Search) })
-            DockButton(selected = selected == Tab.Library, onClick = { onSelect(Tab.Library) }) {
-                PlaylistGlyph(if (selected == Tab.Library) Palette.Ink else Palette.InkDim)
+            DockButton(selected = selected == Tab.User, onClick = { onSelect(Tab.User) }) {
+                UserGlyph(if (selected == Tab.User) Palette.Ink else Palette.InkDim)
             }
         }
     }
@@ -569,17 +637,6 @@ private fun SearchGlyph(color: Color) {
         val stroke = 2.dp.toPx()
         drawCircle(color, radius = size.width * 0.3f, center = Offset(size.width * 0.44f, size.height * 0.44f), style = Stroke(stroke))
         drawLine(color, Offset(size.width * 0.66f, size.height * 0.66f), Offset(size.width * 0.88f, size.height * 0.88f), stroke, StrokeCap.Round)
-    }
-}
-
-@Composable
-private fun PlaylistGlyph(color: Color) {
-    androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
-        val stroke = 1.7.dp.toPx()
-        listOf(0.2f, 0.5f, 0.8f).forEach { y ->
-            drawLine(color, Offset(size.width * 0.38f, size.height * y), Offset(size.width * 0.9f, size.height * y), stroke, StrokeCap.Round)
-            drawCircle(color, radius = stroke * 0.7f, center = Offset(size.width * 0.16f, size.height * y))
-        }
     }
 }
 
