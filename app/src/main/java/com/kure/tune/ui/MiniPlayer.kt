@@ -121,11 +121,12 @@ fun MiniPlayer(
                     screenSize.width - barBounds.left,
                     screenSize.height - barBounds.top,
                 )
+                // Diantaranya dihitung langsung; lerp dari Compose hanya untuk warna.
                 val rect = Rect(
-                    lerp(start.left, end.left, p),
-                    lerp(start.top, end.top, p),
-                    lerp(start.right, end.right, p),
-                    lerp(start.bottom, end.bottom, p),
+                    start.left + (end.left - start.left) * p,
+                    start.top + (end.top - start.top) * p,
+                    start.right + (end.right - start.right) * p,
+                    start.bottom + (end.bottom - start.bottom) * p,
                 )
                 val radius = 20.dp.toPx() * (1f - p)
 

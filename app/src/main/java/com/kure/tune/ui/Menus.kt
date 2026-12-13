@@ -82,6 +82,8 @@ fun ActionSheet(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screenHeight = with(LocalDensity.current) { maxHeight.toPx() }
+        // Diambil di sini karena di dalam Column, maxHeight tidak bisa dipanggil lagi.
+        val sheetHeight = maxHeight * 0.7f
 
         // Ketukan di luar panel menutup panelnya.
         Box(
@@ -93,7 +95,7 @@ fun ActionSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .height(maxHeight * 0.7f)
+                    .height(sheetHeight)
                     .graphicsLayer { translationY = slide.value * screenHeight }
                     .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .background(Palette.CardHigh)
