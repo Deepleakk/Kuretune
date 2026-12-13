@@ -115,7 +115,10 @@ fun NowPlaying(
         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val artSize = minOf(maxWidth - 40.dp, maxHeight * 0.40f)
+            // Di layar pendek, sampul dan jarak antar bagian dikecilkan supaya
+            // tidak ada yang terpotong.
+            val compact = maxHeight < 680.dp
+            val artSize = minOf(maxWidth - 40.dp, maxHeight * if (compact) 0.30f else 0.40f)
 
             Column(
                 Modifier
@@ -174,9 +177,9 @@ fun NowPlaying(
                     Text(item.uploader, color = Palette.InkDim, fontSize = 13.sp, fontFamily = Type.Ui)
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(if (compact) 8.dp else 14.dp))
                 LyricStrip(Modifier.graphicsLayer { alpha = progress() }, positionSec = positionSec)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
 
                 Column(Modifier.fillMaxWidth().graphicsLayer { alpha = progress() }) {
                     Box(
@@ -204,7 +207,7 @@ fun NowPlaying(
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(if (compact) 8.dp else 14.dp))
 
                 // Tombol kontrol: masing-masing punya card sendiri.
                 Row(

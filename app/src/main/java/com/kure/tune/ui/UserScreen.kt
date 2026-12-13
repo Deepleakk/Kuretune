@@ -160,7 +160,7 @@ private fun PillTabs(selected: UserPill, onSelect: (UserPill) -> Unit) {
             Box(
                 Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(if (active) Palette.Accent else Palette.Card.copy(alpha = 0.72f))
+                    .background(if (active) Palette.Accent else Palette.Card)
                     .then(if (active) Modifier else Modifier.border(1.dp, Palette.Edge, RoundedCornerShape(50)))
                     .clickable { onSelect(item) }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -216,7 +216,7 @@ private fun TopListCard(onSeeAll: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radius))
-            .background(Palette.Card.copy(alpha = 0.92f))
+            .background(Palette.Card)
             .edge()
             .padding(16.dp),
     ) {
@@ -293,7 +293,7 @@ private fun ShelfCard(shelf: Shelf, modifier: Modifier, onClick: () -> Unit) {
         modifier
             .clickable(onClick = onClick)
             .clip(RoundedCornerShape(Dimens.radius))
-            .background(Palette.Card.copy(alpha = 0.92f))
+            .background(Palette.Card)
             .edge()
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -322,7 +322,7 @@ private fun RecentlyRail() {
                 Modifier
                     .width(138.dp)
                     .clip(RoundedCornerShape(Dimens.radius))
-                    .background(Palette.Card.copy(alpha = 0.92f))
+                    .background(Palette.Card)
                     .edge(),
             ) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1f).background(ToneColors[item.tone % ToneColors.size]))
@@ -343,7 +343,7 @@ private fun GitHubCard() {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radius))
-            .background(Palette.Card.copy(alpha = 0.92f))
+            .background(Palette.Card)
             .edge()
             .padding(14.dp),
     ) {
@@ -558,7 +558,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(50))
-            .background(Palette.Card.copy(alpha = 0.92f))
+            .background(Palette.Card)
             .border(1.dp, Palette.Edge, RoundedCornerShape(50))
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -604,7 +604,7 @@ private fun PlaylistRow(
             .graphicsLayer { translationY = dragY }
             .clickable(onClick = onClick)
             .clip(RoundedCornerShape(Dimens.radius))
-            .background(Palette.Card.copy(alpha = 0.92f))
+            .background(Palette.Card)
             .edge()
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -655,7 +655,7 @@ private fun PlaylistGridCard(playlist: Playlist, onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .clip(RoundedCornerShape(Dimens.radius))
-            .background(Palette.Card.copy(alpha = 0.92f))
+            .background(Palette.Card)
             .edge()
             .padding(8.dp),
     ) {

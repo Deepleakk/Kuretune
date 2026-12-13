@@ -277,8 +277,8 @@ fun KuretuneApp() {
                 .background(
                     Brush.verticalGradient(
                         0.0f to Palette.Canopy,
-                        0.35f to Palette.CanopyMid,
-                        0.62f to Palette.Paper,
+                        0.22f to Palette.CanopyMid,
+                        0.50f to Palette.Paper,
                         1.0f to Palette.Deep,
                     ),
                 ),
@@ -548,7 +548,7 @@ private fun PillRow() {
         items(pills) { label ->
             Surface(
                 shape = RoundedCornerShape(50),
-                color = Palette.Card.copy(alpha = 0.72f),
+                color = Palette.Card,
                 border = androidx.compose.foundation.BorderStroke(1.dp, Palette.Edge),
             ) {
                 Text(
@@ -615,7 +615,7 @@ private fun HeroCarousel(onOpen: (Item) -> Unit) {
                 Modifier
                     .fillParentMaxWidth(0.88f)
                     .clip(RoundedCornerShape(Dimens.radius))
-                    .background(Palette.Card.copy(alpha = 0.9f))
+                    .background(Palette.Card)
                     .edge()
                     .clickable { onOpen(item) },
             ) {
@@ -631,7 +631,6 @@ private fun HeroCarousel(onOpen: (Item) -> Unit) {
 
 /* ---------- 2. Kartu playlist: tinggi tetap, geser mendatar, tanpa titik henti ---------- */
 
-private val CommunityCardWidth = 318.dp
 private val CommunityCardHeight = 372.dp
 
 // LazyRow tanpa snapping: jari berhenti di mana saja, bukan lompat ke tengah
@@ -642,7 +641,8 @@ private fun CommunityRow(playlists: List<Playlist>, onOpen: (Item) -> Unit) {
         items(playlists) { playlist ->
             PlaylistCard(
                 playlist = playlist,
-                modifier = Modifier.width(CommunityCardWidth).height(CommunityCardHeight),
+                // 92% lebar layar: di HP kecil tetap muat, di HP besar tidak kaku.
+                modifier = Modifier.fillParentMaxWidth(0.92f).height(CommunityCardHeight),
                 onOpen = onOpen,
             )
         }
@@ -654,7 +654,7 @@ private fun PlaylistCard(playlist: Playlist, modifier: Modifier = Modifier, onOp
     Column(
         modifier
             .clip(RoundedCornerShape(Dimens.radius))
-            .background(Palette.Card.copy(alpha = 0.92f))
+            .background(Palette.Card)
             .edge()
             .padding(12.dp),
     ) {
@@ -733,7 +733,7 @@ private fun RecentRail(onOpen: (Item) -> Unit, onSeeAll: () -> Unit) {
                 Modifier
                     .width(RecentCardWidth)
                     .clip(RoundedCornerShape(Dimens.radius))
-                    .background(Palette.Card.copy(alpha = 0.9f))
+                    .background(Palette.Card)
                     .edge()
                     .clickable { onOpen(item) },
             ) {
@@ -815,7 +815,7 @@ private fun CollageCard(item: Item, modifier: Modifier, onOpen: (Item) -> Unit) 
     Box(
         modifier
             .clip(RoundedCornerShape(Dimens.radius))
-            .background(Palette.Card.copy(alpha = 0.9f))
+            .background(Palette.Card)
             .edge()
             .clickable { onOpen(item) },
     ) {
@@ -835,7 +835,7 @@ private fun SongRows(items: List<Item>, onOpen: (Item) -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radius))
-            .background(Palette.Card.copy(alpha = 0.9f))
+            .background(Palette.Card)
             .edge()
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
@@ -854,7 +854,7 @@ private fun NarrowRail(items: List<Item>, onOpen: (Item) -> Unit) {
                     .width(140.dp)
                     .aspectRatio(4f / 5f)
                     .clip(RoundedCornerShape(Dimens.radius))
-                    .background(Palette.Card.copy(alpha = 0.9f))
+                    .background(Palette.Card)
                     .edge()
                     .clickable { onOpen(item) },
             ) {
@@ -938,7 +938,7 @@ private fun WideRail(items: List<Item>, onOpen: (Item) -> Unit) {
                 Modifier
                     .width(200.dp)
                     .clip(RoundedCornerShape(Dimens.radius))
-                    .background(Palette.Card.copy(alpha = 0.9f))
+                    .background(Palette.Card)
                     .edge()
                     .clickable { onOpen(item) },
             ) {
@@ -959,7 +959,7 @@ private fun FloatingDock(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modif
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
-        color = Palette.Card,
+        color = Palette.CardHigh,
         border = androidx.compose.foundation.BorderStroke(1.dp, Palette.Edge),
     ) {
         Row(

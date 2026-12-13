@@ -13,23 +13,38 @@ import com.kure.tune.R
 
 // Palet dan ukuran diambil dari docs/UI-SPEC.md, sama dengan versi web.
 object Palette {
-    val Paper = Color(0xFF0E1411)
-    // Ujung gradient latar: hijau daun di atas, arang kehijauan di bawah.
-    val Canopy = Color(0xFF2C4A33)
-    val CanopyMid = Color(0xFF1A2B20)
-    val Deep = Color(0xFF0A0F0C)
-    val Card = Color(0xFF171E19)
-    // Permukaan panel titik tiga, satu tingkat di atas kartu (--card-high di web).
-    val CardHigh = Color(0xFF1E2820)
-    val Rule = Color(0xFF28332B)
-    val Hair = Color(0x24F1EEE7)
-    // Garis tepi permukaan. Warna kartu dan latar hampir sama, jadi tanpa garis ini
-    // batas kartu susah dilihat.
-    val Edge = Color(0x33F1EEE7)
-    val Ink = Color(0xFFF1EEE7)
-    val InkDim = Color(0xFF9DAA9F)
-    val Accent = Color(0xFFA8C686)
-    val AccentInk = Color(0xFF0B110C)
+    // Palet mengikuti saran subq (gemini): latar netral gelap, permukaan naik
+    // bertingkat, dan hijau matcha cuma dipakai sebagai aksen.
+    //
+    // Angka kontras terukur (WCAG):
+    //   Ink di Paper 17,6:1 | Ink di Card 14,9:1 | InkDim di Card 5,6:1
+    //   Accent di Card 9,5:1 | teks tombol di Accent 11,3:1
+    //
+    // Satu koreksi dari usulan: card dinaikkan dua langkah (#161B18 -> #1B211D).
+    // Dengan angka aslinya, pemisahan latar ke card cuma 1,11:1, praktis sama
+    // dengan palet lama (1,10:1), jadi kartu tetap terlihat menyatu. Dengan
+    // #1B211D jadi 1,18:1 dan elevated 1,19:1, dan kontras teksnya tetap lolos.
+
+    // Dasar layar, netral supaya sampul warna apa pun tidak bertabrakan.
+    val Paper = Color(0xFF0B0E0C)
+    // Gradien atas: hijau aksen 16% di atas dasar, jadi tidak terlalu pekat.
+    val Canopy = Color(0xFF242D21)
+    val CanopyMid = Color(0xFF151A16)
+    val Deep = Color(0xFF080A09)
+
+    // Permukaan bertingkat.
+    val Card = Color(0xFF1B211D)
+    val CardHigh = Color(0xFF262F29)
+    val Rule = Color(0xFF2E3831)
+
+    val Hair = Color(0x1FF1F5F2)
+    // border-subtle: putih 6%, boleh dipakai tipis kalau masih perlu batas.
+    val Edge = Color(0x0FFFFFFF)
+
+    val Ink = Color(0xFFF1F5F2)
+    val InkDim = Color(0xFF8E9A92)
+    val Accent = Color(0xFFA9D18E)
+    val AccentInk = Color(0xFF0B0E0C)
 }
 
 object Type {

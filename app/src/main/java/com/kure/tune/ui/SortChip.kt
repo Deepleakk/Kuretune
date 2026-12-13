@@ -50,7 +50,7 @@ fun SortChip(
             Modifier
                 .onGloballyPositioned { chipHeight = it.size.height }
                 .clip(RoundedCornerShape(50))
-                .background(Palette.Card.copy(alpha = 0.92f))
+                .background(Palette.Card)
                 .border(1.dp, Palette.Edge, RoundedCornerShape(50))
                 .clickable { open = true }
                 .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),

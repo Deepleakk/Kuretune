@@ -488,7 +488,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(50))
-            .background(Palette.Card.copy(alpha = 0.92f))
+            .background(Palette.Card)
             .border(1.dp, Palette.Edge, RoundedCornerShape(50))
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -534,7 +534,7 @@ private fun CollectionRow(
             .onSizeChanged { rowHeight = it.height.toFloat().coerceAtLeast(1f) }
             .graphicsLayer { translationY = dragY }
             .clip(RoundedCornerShape(Dimens.radius))
-            .background(Palette.Card.copy(alpha = 0.92f))
+            .background(Palette.Card)
             .edge()
             .clickable(onClick = onClick)
             .padding(start = 12.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
@@ -591,7 +591,7 @@ private fun GridCard(item: Item, columns: Int, onOpen: (Item) -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radius))
-            .background(Palette.Card.copy(alpha = 0.92f))
+            .background(Palette.Card)
             .edge()
             .clickable { onOpen(item) }
             .padding(8.dp),
