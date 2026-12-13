@@ -1,6 +1,9 @@
 package com.kure.tune.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,11 +40,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import com.kure.tune.data.Artists
 import com.kure.tune.data.Collage
@@ -53,6 +61,8 @@ import com.kure.tune.data.Playlist
 import com.kure.tune.data.QuickPicks
 import com.kure.tune.data.RecentHistory
 import com.kure.tune.data.formatDuration
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.kure.tune.data.randomPills
 import kotlin.random.Random
 
@@ -86,10 +96,54 @@ fun KuretuneApp() {
     var isPlaying by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<CollectionDetail?>(null) }
 
+    // Keadaan pemutar. Transisinya satu angka: 0 = mini player, 1 = player penuh.
+    val playerTransition = remember { Animatable(0f) }
+    var playerOpen by remember { mutableStateOf(false) }
+    var miniGeometry by remember { mutableStateOf<MiniGeometry?>(null) }
+    val position = remember { mutableStateOf(0f) }
+    var repeatMode by remember { mutableStateOf(RepeatMode.Off) }
+    val inPlaylist = remember { mutableStateMapOf<String, Boolean>() }
+    val downloaded = remember { mutableStateMapOf<String, Boolean>() }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val closeDistance = with(density) { 340.dp.toPx() }
+
     fun open(item: Item) {
+        if (nowPlaying?.id != item.id) position.value = 0f
         nowPlaying = item
         isPlaying = true
         miniVisible = true
+    }
+
+    fun openPlayer() {
+        playerOpen = true
+        scope.launch {
+            playerTransition.animateTo(1f, tween(durationMillis = 360, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)))
+        }
+    }
+
+    fun closePlayer() {
+        scope.launch {
+            playerTransition.animateTo(0f, tween(durationMillis = 280))
+            playerOpen = false
+        }
+    }
+
+    fun dragPlayerBy(delta: Float) {
+        scope.launch {
+            playerTransition.snapTo((playerTransition.value - delta / closeDistance).coerceIn(0f, 1f))
+        }
+    }
+
+    fun endPlayerDrag() {
+        if (playerTransition.value < 0.65f) {
+            scope.launch {
+                playerTransition.animateTo(0f, tween(durationMillis = 240))
+                playerOpen = false
+            }
+        } else {
+            scope.launch { playerTransition.animateTo(1f, tween(durationMillis = 200)) }
+        }
     }
 
     fun step(delta: Int) {
@@ -99,8 +153,21 @@ fun KuretuneApp() {
         nowPlaying = queue[(index + delta + queue.size) % queue.size]
     }
 
-    // Tombol kembali perangkat menutup layar koleksi lebih dulu.
+    // Posisi lagu berjalan selama tidak dijeda. Durasinya masih contoh.
+    val duration = nowPlaying?.let { if (it.durationSec > 0) it.durationSec else 210 } ?: 210
+    LaunchedEffect(nowPlaying?.id, isPlaying) {
+        if (nowPlaying == null) return@LaunchedEffect
+        position.value = 0f
+        while (isPlaying) {
+            delay(120)
+            position.value += 0.12f
+            if (position.value >= duration) position.value = 0f
+        }
+    }
+
+    // Tombol kembali perangkat: player besar dulu, baru layar koleksi.
     BackHandler(enabled = detail != null) { detail = null }
+    BackHandler(enabled = playerOpen) { closePlayer() }
 
     Box(Modifier.fillMaxSize()) {
         // Latar: 35% atas hijau, 65% bawah gelap. Bukan hitam pekat.
@@ -148,16 +215,19 @@ fun KuretuneApp() {
             )
         }
 
-        // Mini player digambar paling akhir supaya tetap terlihat di atas layar
-        // koleksi, dan naik ke atas dock hanya ketika dock ikut terlihat.
+        // Mini player digambar sebelum player besar: panelnya tumbuh dari balik dock.
         nowPlaying?.let { item ->
             MiniPlayer(
                 item = item,
                 visible = miniVisible,
                 isPlaying = isPlaying,
+                interactive = !playerOpen,
+                playerFade = { playerTransition.value },
                 onPrev = { step(-1) },
                 onNext = { step(1) },
                 onTogglePlay = { isPlaying = !isPlaying },
+                onOpenPlayer = ::openPlayer,
+                onGeometry = { miniGeometry = it },
                 onDismiss = { miniVisible = false },
                 onClosed = { nowPlaying = null },
                 modifier = Modifier
@@ -165,6 +235,38 @@ fun KuretuneApp() {
                     .navigationBarsPadding()
                     .padding(bottom = if (detail != null) 16.dp else 89.dp),
             )
+        }
+
+        // Player besar digambar paling akhir supaya menutupi semuanya.
+        if (playerOpen) {
+            nowPlaying?.let { item ->
+                NowPlaying(
+                    item = item,
+                    progress = { playerTransition.value },
+                    miniThumb = miniGeometry?.thumb ?: Rect.Zero,
+                    isPlaying = isPlaying,
+                    positionSec = { position.value },
+                    durationSec = duration,
+                    repeatMode = repeatMode,
+                    inPlaylist = inPlaylist[item.id] == true,
+                    downloaded = downloaded[item.id] == true,
+                    onTogglePlay = { isPlaying = !isPlaying },
+                    onPrev = { step(-1) },
+                    onNext = { step(1) },
+                    onCycleRepeat = {
+                        repeatMode = when (repeatMode) {
+                            RepeatMode.Off -> RepeatMode.All
+                            RepeatMode.All -> RepeatMode.One
+                            RepeatMode.One -> RepeatMode.Off
+                        }
+                    },
+                    onTogglePlaylist = { inPlaylist[item.id] = !(inPlaylist[item.id] ?: false) },
+                    onToggleDownload = { downloaded[item.id] = !(downloaded[item.id] ?: false) },
+                    onBack = ::closePlayer,
+                    onDragBy = ::dragPlayerBy,
+                    onDragEnd = ::endPlayerDrag,
+                )
+            }
         }
     }
 }
@@ -288,7 +390,7 @@ private fun PillRow() {
             Surface(
                 shape = RoundedCornerShape(50),
                 color = Palette.Card.copy(alpha = 0.72f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Palette.Rule),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Palette.Edge),
             ) {
                 Text(
                     label,
@@ -355,6 +457,7 @@ private fun HeroCarousel(onOpen: (Item) -> Unit) {
                     .fillParentMaxWidth(0.88f)
                     .clip(RoundedCornerShape(Dimens.radius))
                     .background(Palette.Card.copy(alpha = 0.9f))
+                    .edge()
                     .clickable { onOpen(item) },
             ) {
                 Thumb(item.tone, Modifier.fillMaxWidth().aspectRatio(16f / 9f), shape = 0)
@@ -393,6 +496,7 @@ private fun PlaylistCard(playlist: Playlist, modifier: Modifier = Modifier, onOp
         modifier
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.92f))
+            .edge()
             .padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -471,6 +575,7 @@ private fun RecentRail(onOpen: (Item) -> Unit, onSeeAll: () -> Unit) {
                     .width(RecentCardWidth)
                     .clip(RoundedCornerShape(Dimens.radius))
                     .background(Palette.Card.copy(alpha = 0.9f))
+                    .edge()
                     .clickable { onOpen(item) },
             ) {
                 Thumb(item.tone, Modifier.fillMaxWidth().aspectRatio(1f), shape = 0)
@@ -552,6 +657,7 @@ private fun CollageCard(item: Item, modifier: Modifier, onOpen: (Item) -> Unit) 
         modifier
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.9f))
+            .edge()
             .clickable { onOpen(item) },
     ) {
         Thumb(item.tone, Modifier.fillMaxSize(), shape = 0)
@@ -571,6 +677,7 @@ private fun SongRows(items: List<Item>, onOpen: (Item) -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.9f))
+            .edge()
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         items.forEach { item -> TrackRow(item, thumb = 44.dp, onOpen = onOpen) }
@@ -589,6 +696,7 @@ private fun NarrowRail(items: List<Item>, onOpen: (Item) -> Unit) {
                     .aspectRatio(4f / 5f)
                     .clip(RoundedCornerShape(Dimens.radius))
                     .background(Palette.Card.copy(alpha = 0.9f))
+                    .edge()
                     .clickable { onOpen(item) },
             ) {
                 Column {
@@ -672,6 +780,7 @@ private fun WideRail(items: List<Item>, onOpen: (Item) -> Unit) {
                     .width(200.dp)
                     .clip(RoundedCornerShape(Dimens.radius))
                     .background(Palette.Card.copy(alpha = 0.9f))
+                    .edge()
                     .clickable { onOpen(item) },
             ) {
                 Thumb(item.tone, Modifier.fillMaxWidth().aspectRatio(16f / 9f), shape = 0)
@@ -692,7 +801,7 @@ private fun FloatingDock(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modif
         modifier = modifier,
         shape = RoundedCornerShape(50),
         color = Palette.Card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Palette.Rule),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Palette.Edge),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),

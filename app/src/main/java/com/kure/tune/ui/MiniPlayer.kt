@@ -2,7 +2,6 @@ package com.kure.tune.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,49 +29,62 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kure.tune.data.Item
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
-// Mini player. Muncul membesar dari balik dock (titik pusatnya di tombol search),
-// dan ditutup dengan cara diseret ke bawah.
+// Kotak mini player dan kotak thumbnya di koordinat layar. Dipakai player besar
+// supaya thumbnya bisa bergerak dari pojok kiri mini ke tengah layar.
+data class MiniGeometry(val bar: Rect, val thumb: Rect)
+
+// Mini player. Muncul membesar dari balik dock, dibuka jadi player besar dengan
+// diseret ke atas atau ditekan, dan ditutup dengan diseret ke bawah.
 @Composable
 fun MiniPlayer(
     item: Item,
     visible: Boolean,
     isPlaying: Boolean,
+    interactive: Boolean,
+    playerFade: () -> Float,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onTogglePlay: () -> Unit,
+    onOpenPlayer: () -> Unit,
+    onGeometry: (MiniGeometry) -> Unit,
     onDismiss: () -> Unit,
     onClosed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val progress = remember { Animatable(0f) }
+    val reveal = remember { Animatable(0f) }
     val drag = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+
+    var barBounds by remember { mutableStateOf(Rect.Zero) }
+    var thumbBounds by remember { mutableStateOf(Rect.Zero) }
+
+    LaunchedEffect(barBounds, thumbBounds) {
+        if (barBounds.width > 0f && thumbBounds.width > 0f) {
+            onGeometry(MiniGeometry(barBounds, thumbBounds))
+        }
+    }
 
     LaunchedEffect(visible) {
         if (visible) {
             drag.snapTo(0f)
-            progress.animateTo(1f, tween(durationMillis = 340, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)))
+            reveal.animateTo(1f, tween(durationMillis = 340, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)))
         } else {
             // Animasi pembukaannya dibalik, baru komponennya dilepas.
-            progress.animateTo(0f, tween(durationMillis = 200))
+            reveal.animateTo(0f, tween(durationMillis = 200))
             onClosed()
         }
     }
@@ -83,27 +94,37 @@ fun MiniPlayer(
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .height(66.dp)
+            .onGloballyPositioned { barBounds = it.boundsInWindow() }
             .graphicsLayer {
-                val p = progress.value
-                alpha = p
-                scaleX = 0.35f + 0.65f * p
-                scaleY = 0.35f + 0.65f * p
-                // Titik tumbuhnya di bawah panel, tepat di tengah dock.
+                // Memudar saat player besar terbuka, supaya tidak ada dua tampilan
+                // yang saling menumpuk.
+                alpha = reveal.value * (1f - playerFade())
+                scaleX = 0.35f + 0.65f * reveal.value
+                scaleY = 0.35f + 0.65f * reveal.value
                 transformOrigin = TransformOrigin(0.5f, 1.5f)
                 translationY = drag.value
             }
             .clip(RoundedCornerShape(20.dp))
             .background(Palette.CardHigh)
-            .border(1.dp, Palette.Rule, RoundedCornerShape(20.dp))
-            .pointerInput(visible) {
-                if (!visible) return@pointerInput
+            .border(1.dp, Palette.Edge, RoundedCornerShape(20.dp))
+            .clickable(enabled = interactive) { onOpenPlayer() }
+            .pointerInput(interactive) {
+                if (!interactive) return@pointerInput
                 val closeAt = 90.dp.toPx()
+                val openAt = 42.dp.toPx()
+                val upLimit = -60.dp.toPx()
                 detectVerticalDragGestures(
                     onVerticalDrag = { _, delta ->
-                        scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) }
+                        scope.launch {
+                            drag.snapTo((drag.value + delta).coerceIn(upLimit, Float.MAX_VALUE))
+                        }
                     },
                     onDragEnd = {
-                        if (drag.value > closeAt) {
+                        val moved = drag.value
+                        if (moved < -openAt) {
+                            scope.launch { drag.animateTo(0f, tween(durationMillis = 120)) }
+                            onOpenPlayer()
+                        } else if (moved > closeAt) {
                             scope.launch {
                                 drag.animateTo(600f, tween(durationMillis = 160))
                                 onDismiss()
@@ -121,6 +142,7 @@ fun MiniPlayer(
         Box(
             Modifier
                 .size(46.dp)
+                .onGloballyPositioned { thumbBounds = it.boundsInWindow() }
                 .clip(RoundedCornerShape(12.dp))
                 .background(ToneColors[item.tone % ToneColors.size]),
         )
@@ -163,47 +185,5 @@ private fun ControlButton(onClick: () -> Unit, glyph: @Composable (androidx.comp
         contentAlignment = Alignment.Center,
     ) {
         glyph(Palette.Ink)
-    }
-}
-
-// Judul yang terlalu panjang digeser ke kiri sampai ujungnya kelihatan, lalu
-// berhenti dua detik dan mengulang dari awal.
-@Composable
-private fun MarqueeText(
-    text: String,
-    style: TextStyle,
-    color: androidx.compose.ui.graphics.Color,
-    modifier: Modifier = Modifier,
-) {
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    var boxWidth by remember { mutableStateOf(0) }
-    val textWidth = remember(text, style) { measurer.measure(text, style).size.width }
-    val travel = (textWidth - boxWidth).coerceAtLeast(0)
-    val offset = remember { Animatable(0f) }
-
-    LaunchedEffect(travel, boxWidth) {
-        offset.snapTo(0f)
-        if (travel <= 0) return@LaunchedEffect
-        // Makin jauh jarak gesernya, makin lama durasinya, supaya kecepatannya tetap.
-        val duration = with(density) { travel.toDp().value * 60f }.toInt().coerceIn(2500, 14000)
-
-        while (true) {
-            offset.animateTo(-travel.toFloat(), tween(durationMillis = duration, easing = LinearEasing))
-            delay(2000)
-            offset.snapTo(0f)
-            delay(700)
-        }
-    }
-
-    Box(modifier.clipToBounds().onSizeChanged { boxWidth = it.width }) {
-        Text(
-            text = text,
-            color = color,
-            style = style,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.offset { IntOffset(offset.value.roundToInt(), 0) },
-        )
     }
 }

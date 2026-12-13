@@ -163,7 +163,7 @@ fun MenuOverlay(
                 Modifier
                     .fillMaxWidth()
                     .background(Palette.CardHigh)
-                    .border(1.dp, Palette.Rule, RoundedCornerShape(16.dp)),
+                    .border(1.dp, Palette.Edge, RoundedCornerShape(16.dp)),
             ) {
                 Row(Modifier.fillMaxWidth().height(52.dp)) {
                     QuickButton(

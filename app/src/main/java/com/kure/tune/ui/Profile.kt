@@ -50,7 +50,7 @@ fun ProfileButton(iconSize: Dp = 22.dp) {
                 .onGloballyPositioned { buttonSize = it.size.height }
                 .clip(CircleShape)
                 .background(Palette.Card)
-                .border(1.dp, Palette.Rule, CircleShape)
+                .border(1.dp, Palette.Edge, CircleShape)
                 .clickable { open = true },
             contentAlignment = Alignment.Center,
         ) {
@@ -80,7 +80,7 @@ private fun ProfilePanel() {
             .width(252.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(Palette.CardHigh)
-            .border(1.dp, Palette.Rule, RoundedCornerShape(18.dp)),
+            .border(1.dp, Palette.Edge, RoundedCornerShape(18.dp)),
     ) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -110,29 +110,39 @@ private fun ProfilePanel() {
         Line()
         PanelRow("History") { HistoryGlyph(Palette.InkDim, size = 18.dp) }
         Line()
-        PanelRow("Updates") { UpdatesGlyph(Palette.InkDim, size = 18.dp) }
-
-        // Satu baris saja, bukan dua kartu terpisah.
-        Text(
-            "release ${appVersion(context)} • build ${appBuild(context)}",
-            color = Palette.InkDim,
-            fontSize = 10.sp,
-            fontFamily = Type.Ui,
-            modifier = Modifier.padding(start = 44.dp, end = 14.dp, top = 2.dp, bottom = 14.dp),
-        )
+        PanelRow(
+            label = "Updates",
+            // Versi ditaruh di kanan tulisan Updates, bukan di baris terpisah.
+            trailing = {
+                Text(
+                    "release ${appVersion(context)} • build ${appBuild(context)}",
+                    color = Palette.InkDim,
+                    fontSize = 10.sp,
+                    fontFamily = Type.Ui,
+                )
+            },
+        ) { UpdatesGlyph(Palette.InkDim, size = 18.dp) }
+        Spacer(Modifier.height(6.dp))
     }
 }
 
 @Composable
-private fun PanelRow(label: String, glyph: @Composable () -> Unit) {
+private fun PanelRow(
+    label: String,
+    trailing: (@Composable () -> Unit)? = null,
+    glyph: @Composable () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Start,
     ) {
         glyph()
         Spacer(Modifier.width(12.dp))
         Text(label, color = Palette.Ink, fontSize = 13.sp, fontFamily = Type.Ui)
+        if (trailing != null) {
+            Spacer(Modifier.weight(1f))
+            trailing()
+        }
     }
 }
 

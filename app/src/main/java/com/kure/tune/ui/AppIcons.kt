@@ -154,6 +154,25 @@ fun QueueMusicGlyph(color: Color, size: Dp = 18.dp) = VectorGlyph(R.drawable.ms_
 @Composable
 fun InfoGlyph(color: Color, size: Dp = 18.dp) = VectorGlyph(R.drawable.ms_info, color, size)
 
+@Composable
+fun LyricsGlyph(color: Color, size: Dp = 18.dp) = VectorGlyph(R.drawable.ms_lyrics, color, size)
+
+@Composable
+fun RepeatGlyph(color: Color, size: Dp = 18.dp) = VectorGlyph(R.drawable.ms_repeat, color, size)
+
+@Composable
+fun RepeatOneGlyph(color: Color, size: Dp = 18.dp) = VectorGlyph(R.drawable.ms_repeat_one, color, size)
+
+@Composable
+fun PlaylistAddGlyph(color: Color, size: Dp = 18.dp) = VectorGlyph(R.drawable.ms_playlist_add, color, size)
+
+// Ikon yang berubah saat keadaannya berubah: sudah masuk playlist atau sudah diunduh.
+@Composable
+fun PlaylistRemoveGlyph(color: Color, size: Dp = 18.dp) = VectorGlyph(R.drawable.ms_playlist_remove, color, size)
+
+@Composable
+fun DownloadOffGlyph(color: Color, size: Dp = 18.dp) = VectorGlyph(R.drawable.ms_file_download_off, color, size)
+
 /* ---------- Satu-satunya ikon yang digambar sendiri ---------- */
 
 // Material Symbols tidak punya ikon GitHub, jadi yang ini tetap digambar tangan:

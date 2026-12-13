@@ -166,7 +166,7 @@ fun CollectionScreen(
                     unlocked = unlocked,
                     onView = { view = it },
                     onSort = { sort = it },
-                    onDirection = { ascending = !ascending },
+                    onDirection = { ascending = it },
                     onToggleLock = { unlocked = !unlocked },
                 )
 
@@ -373,7 +373,7 @@ private fun SmallAction(glyph: @Composable (Color) -> Unit) {
             .size(40.dp)
             .clip(CircleShape)
             .background(Palette.CardHigh)
-            .border(1.dp, Palette.Rule, CircleShape),
+            .border(1.dp, Palette.Edge, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         glyph(Palette.Ink)
@@ -409,7 +409,7 @@ private fun CollectionToolbar(
     unlocked: Boolean,
     onView: (CollectionView) -> Unit,
     onSort: (CollectionSort) -> Unit,
-    onDirection: () -> Unit,
+    onDirection: (Boolean) -> Unit,
     onToggleLock: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -442,80 +442,18 @@ private fun SortControl(
     ascending: Boolean,
     customAllowed: Boolean,
     onSort: (CollectionSort) -> Unit,
-    onDirection: () -> Unit,
+    onDirection: (Boolean) -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
-    var chipHeight by remember { mutableStateOf(0) }
-
-    Box {
-        Row(
-            Modifier
-                .onGloballyPositioned { chipHeight = it.size.height }
-                .clip(RoundedCornerShape(50))
-                .background(Palette.Card.copy(alpha = 0.92f))
-                .border(1.dp, Palette.Rule, RoundedCornerShape(50)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                Modifier
-                    .clickable { open = true }
-                    .widthIn(min = 160.dp)
-                    .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Sort by · ${sort.label}", color = Palette.Ink, fontSize = 12.sp, fontFamily = Type.Ui)
-            }
-            Box(Modifier.clickable { onDirection() }.padding(horizontal = 9.dp, vertical = 10.dp)) {
-                SortArrowGlyph(Palette.Accent, ascending, size = 14.dp)
-            }
-        }
-
-        if (open) {
-            Popup(
-                alignment = Alignment.TopStart,
-                offset = IntOffset(0, chipHeight + 6),
-                onDismissRequest = { open = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                Column(
-                    Modifier
-                        .width(238.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Palette.CardHigh)
-                        .border(1.dp, Palette.Rule, RoundedCornerShape(14.dp))
-                        .padding(vertical = 6.dp),
-                ) {
-                    CollectionSort.entries.forEach { key ->
-                        val enabled = customAllowed || key != CollectionSort.Custom
-                        Row(
-                            Modifier
-                                .clickable(enabled = enabled) {
-                                    onSort(key)
-                                    open = false
-                                }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                key.label,
-                                color = when {
-                                    !enabled -> Palette.InkDim.copy(alpha = 0.5f)
-                                    key == sort -> Palette.Accent
-                                    else -> Palette.Ink
-                                },
-                                fontSize = 13.sp,
-                                fontFamily = Type.Ui,
-                            )
-                            if (key == sort) {
-                                Spacer(Modifier.width(12.dp))
-                                CheckGlyph(Palette.Accent, size = 14.dp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    SortChip(
+        label = sort.label,
+        ascending = ascending,
+        options = CollectionSort.entries.map { it.label },
+        selectedIndex = sort.ordinal,
+        // Custom order tidak berlaku untuk tata letak grid.
+        optionEnabled = { customAllowed || CollectionSort.entries[it] != CollectionSort.Custom },
+        onSelect = { onSort(CollectionSort.entries[it]) },
+        onDirection = onDirection,
+    )
 }
 
 @Composable
@@ -539,7 +477,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(50))
             .background(Palette.Card.copy(alpha = 0.92f))
-            .border(1.dp, Palette.Rule, RoundedCornerShape(50))
+            .border(1.dp, Palette.Edge, RoundedCornerShape(50))
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -585,6 +523,7 @@ private fun CollectionRow(
             .graphicsLayer { translationY = dragY }
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.92f))
+            .edge()
             .clickable(onClick = onClick)
             .padding(start = 12.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -641,6 +580,7 @@ private fun GridCard(item: Item, columns: Int, onOpen: (Item) -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.92f))
+            .edge()
             .clickable { onOpen(item) }
             .padding(8.dp),
     ) {

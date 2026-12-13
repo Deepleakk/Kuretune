@@ -1,6 +1,10 @@
 package com.kure.tune.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -19,6 +23,9 @@ object Palette {
     val CardHigh = Color(0xFF1E2820)
     val Rule = Color(0xFF28332B)
     val Hair = Color(0x24F1EEE7)
+    // Garis tepi permukaan. Warna kartu dan latar hampir sama, jadi tanpa garis ini
+    // batas kartu susah dilihat.
+    val Edge = Color(0x33F1EEE7)
     val Ink = Color(0xFFF1EEE7)
     val InkDim = Color(0xFF9DAA9F)
     val Accent = Color(0xFFA8C686)
@@ -44,6 +51,10 @@ object Dimens {
     val itemSub = 12.sp
     val micro = 11.sp
 }
+
+// Garis tepi tipis untuk semua permukaan kartu.
+fun Modifier.edge(shape: Shape = RoundedCornerShape(Dimens.radius)): Modifier =
+    border(1.dp, Palette.Edge, shape)
 
 // Sampul sementara berupa warna solid, sama seperti versi web.
 val ToneColors = listOf(

@@ -155,7 +155,7 @@ private fun PillTabs(selected: UserPill, onSelect: (UserPill) -> Unit) {
                 Modifier
                     .clip(RoundedCornerShape(50))
                     .background(if (active) Palette.Accent else Palette.Card.copy(alpha = 0.72f))
-                    .then(if (active) Modifier else Modifier.border(1.dp, Palette.Rule, RoundedCornerShape(50)))
+                    .then(if (active) Modifier else Modifier.border(1.dp, Palette.Edge, RoundedCornerShape(50)))
                     .clickable { onSelect(item) }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
@@ -211,6 +211,7 @@ private fun TopListCard(onSeeAll: () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.92f))
+            .edge()
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -287,6 +288,7 @@ private fun ShelfCard(shelf: Shelf, modifier: Modifier, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.92f))
+            .edge()
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -314,7 +316,8 @@ private fun RecentlyRail() {
                 Modifier
                     .width(138.dp)
                     .clip(RoundedCornerShape(Dimens.radius))
-                    .background(Palette.Card.copy(alpha = 0.92f)),
+                    .background(Palette.Card.copy(alpha = 0.92f))
+                    .edge(),
             ) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1f).background(ToneColors[item.tone % ToneColors.size]))
                 Column(Modifier.padding(start = 9.dp, end = 9.dp, top = 7.dp, bottom = 9.dp)) {
@@ -335,6 +338,7 @@ private fun GitHubCard() {
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.92f))
+            .edge()
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -352,7 +356,7 @@ private fun GitHubCard() {
                 .height(42.dp)
                 .clip(RoundedCornerShape(50))
                 .background(Palette.CardHigh)
-                .border(1.dp, Palette.Rule, RoundedCornerShape(50))
+                .border(1.dp, Palette.Edge, RoundedCornerShape(50))
                 .clickable { runCatching { uriHandler.openUri(RepoUrl) } }
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -399,7 +403,7 @@ private fun PlaylistPane(onOpenDetail: (CollectionDetail) -> Unit) {
             ascending = ascending,
             onView = { view = it },
             onSort = { sortKey = it },
-            onDirection = { ascending = !ascending },
+            onDirection = { ascending = it },
         )
         Spacer(Modifier.height(12.dp))
         SearchField(query, onChange = { query = it })
@@ -450,7 +454,7 @@ private fun Toolbar(
     ascending: Boolean,
     onView: (PlaylistView) -> Unit,
     onSort: (SortKey) -> Unit,
-    onDirection: () -> Unit,
+    onDirection: (Boolean) -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         SortControl(sortKey, ascending, onSort, onDirection)
@@ -468,75 +472,16 @@ private fun SortControl(
     sortKey: SortKey,
     ascending: Boolean,
     onSort: (SortKey) -> Unit,
-    onDirection: () -> Unit,
+    onDirection: (Boolean) -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
-    var chipHeight by remember { mutableStateOf(0) }
-
-    Box {
-        Row(
-            Modifier
-                .onGloballyPositioned { chipHeight = it.size.height }
-                .clip(RoundedCornerShape(50))
-                .background(Palette.Card.copy(alpha = 0.92f))
-                .border(1.dp, Palette.Rule, RoundedCornerShape(50)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                Modifier
-                    .clickable { open = true }
-                    .widthIn(min = 170.dp)
-                    .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Sort by · ${sortKey.label}", color = Palette.Ink, fontSize = 12.sp, fontFamily = Type.Ui)
-            }
-            Box(Modifier.clickable { onDirection() }.padding(horizontal = 9.dp, vertical = 9.dp)) {
-                SortArrowGlyph(Palette.Accent, ascending, size = 14.dp)
-            }
-        }
-
-        if (open) {
-            Popup(
-                alignment = Alignment.TopStart,
-                offset = IntOffset(0, chipHeight + 6),
-                onDismissRequest = { open = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                Column(
-                    Modifier
-                        .width(238.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Palette.CardHigh)
-                        .border(1.dp, Palette.Rule, RoundedCornerShape(14.dp))
-                        .padding(vertical = 6.dp),
-                ) {
-                    SortKey.entries.forEach { key ->
-                        Row(
-                            Modifier
-                                .clickable {
-                                    onSort(key)
-                                    open = false
-                                }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                key.label,
-                                color = if (key == sortKey) Palette.Accent else Palette.Ink,
-                                fontSize = 13.sp,
-                                fontFamily = Type.Ui,
-                            )
-                            if (key == sortKey) {
-                                Spacer(Modifier.width(12.dp))
-                                CheckGlyph(Palette.Accent, size = 14.dp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    SortChip(
+        label = sortKey.label,
+        ascending = ascending,
+        options = SortKey.entries.map { it.label },
+        selectedIndex = sortKey.ordinal,
+        onSelect = { onSort(SortKey.entries[it]) },
+        onDirection = onDirection,
+    )
 }
 
 @Composable
@@ -560,7 +505,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(50))
             .background(Palette.Card.copy(alpha = 0.92f))
-            .border(1.dp, Palette.Rule, RoundedCornerShape(50))
+            .border(1.dp, Palette.Edge, RoundedCornerShape(50))
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -595,6 +540,7 @@ private fun PlaylistRow(playlist: Playlist, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.92f))
+            .edge()
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -616,6 +562,7 @@ private fun PlaylistGridCard(playlist: Playlist, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.92f))
+            .edge()
             .padding(8.dp),
     ) {
         PlaylistCover(playlist, Modifier.fillMaxWidth().aspectRatio(1f))

@@ -253,3 +253,21 @@ fun totalDurationText(count: Int, seconds: Int): String {
     val s = seconds % 60
     return "Total $count Song, ${h}h ${m}m ${s}s"
 }
+
+/* ---------- Lirik contoh untuk player besar ---------- */
+
+// Tiap baris punya durasi sendiri; durasi itu dipakai untuk menggeser warna
+// abu-abu menjadi putih pada animasi lirik.
+data class LyricLine(val text: String, val seconds: Float)
+
+val SampleLyrics = listOf(
+    LyricLine("dia masa lalumu", 3.4f),
+    LyricLine("aku masa depanmu", 3.2f),
+    LyricLine("jangan lihat ke belakang", 3.6f),
+    LyricLine("kita jalan pelan-pelan", 3.5f),
+    LyricLine("sampai lampu kota jadi bintang", 4.0f),
+    LyricLine("dan kau tak perlu takut", 3.3f),
+)
+
+// Waktu format mm:ss untuk bar durasi.
+fun formatClock(seconds: Int): String = "%02d:%02d".format(seconds / 60, seconds % 60)
