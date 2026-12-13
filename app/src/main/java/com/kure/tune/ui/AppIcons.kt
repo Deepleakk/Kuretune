@@ -173,6 +173,10 @@ fun PlaylistRemoveGlyph(color: Color, size: Dp = 18.dp) = VectorGlyph(R.drawable
 @Composable
 fun DownloadOffGlyph(color: Color, size: Dp = 18.dp) = VectorGlyph(R.drawable.ms_file_download_off, color, size)
 
+// Infinite: memuat lagu baru terus tanpa henti.
+@Composable
+fun InfinityGlyph(color: Color, size: Dp = 18.dp) = VectorGlyph(R.drawable.ms_all_inclusive, color, size)
+
 /* ---------- Satu-satunya ikon yang digambar sendiri ---------- */
 
 // Material Symbols tidak punya ikon GitHub, jadi yang ini tetap digambar tangan:

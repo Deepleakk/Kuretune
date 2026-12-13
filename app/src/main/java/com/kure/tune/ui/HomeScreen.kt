@@ -97,7 +97,11 @@ fun KuretuneApp() {
 
     // Sementara belum ada pemutar besar: setiap kartu yang ditekan membuka mini
     // player, dan tombol previous/next berjalan pada satu daftar lagu contoh.
-    val queue = remember { playbackQueue() }
+    val baseQueue = remember { playbackQueue() }
+    var shuffle by remember { mutableStateOf(false) }
+    var infinite by remember { mutableStateOf(true) }
+    // Urutan antrean ikut diacak kalau shuffle hidup.
+    val queue = remember(shuffle) { if (shuffle) baseQueue.shuffled() else baseQueue }
     var nowPlaying by remember { mutableStateOf<Item?>(null) }
     var miniVisible by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -165,14 +169,31 @@ fun KuretuneApp() {
     }
 
     // Posisi lagu berjalan selama tidak dijeda. Durasinya masih contoh.
+    val loop = repeatMode == RepeatMode.One
     val duration = nowPlaying?.let { if (it.durationSec > 0) it.durationSec else 210 } ?: 210
-    LaunchedEffect(nowPlaying?.id, isPlaying) {
-        if (nowPlaying == null) return@LaunchedEffect
+    LaunchedEffect(nowPlaying?.id, isPlaying, loop, infinite) {
+        val track = nowPlaying ?: return@LaunchedEffect
+        val total = if (track.durationSec > 0) track.durationSec else 210
         position.value = 0f
         while (isPlaying) {
             delay(120)
             position.value += 0.12f
-            if (position.value >= duration) position.value = 0f
+            if (position.value >= total) {
+                when {
+                    // Loop: memutar ulang lagu yang sedang dimuat dari awal.
+                    loop -> position.value = 0f
+                    // Infinite: memuat lagu berikutnya dari antrean.
+                    infinite -> {
+                        step(1)
+                        return@LaunchedEffect
+                    }
+                    // Dua-duanya mati: berhenti, tidak memuat suara baru.
+                    else -> {
+                        position.value = total.toFloat()
+                        isPlaying = false
+                    }
+                }
+            }
         }
     }
 
@@ -234,6 +255,15 @@ fun KuretuneApp() {
             )
         }
 
+        // Card mini player yang membesar. Digambar sebelum mini player supaya isi
+        // mini player masih terlihat di atasnya sambil memudar.
+        if (playerOpen) {
+            PlayerBackdrop(
+                progress = { playerTransition.value },
+                miniBar = miniGeometry?.bar ?: Rect.Zero,
+            )
+        }
+
         // Mini player digambar sebelum player besar: panelnya tumbuh dari balik dock.
         nowPlaying?.let { item ->
             MiniPlayer(
@@ -261,6 +291,7 @@ fun KuretuneApp() {
             nowPlaying?.let { item ->
                 NowPlaying(
                     item = item,
+                    queue = queue,
                     progress = { playerTransition.value },
                     miniBar = miniGeometry?.bar ?: Rect.Zero,
                     miniThumb = miniGeometry?.thumb ?: Rect.Zero,
@@ -268,6 +299,8 @@ fun KuretuneApp() {
                     positionSec = { position.value },
                     durationSec = duration,
                     repeatMode = repeatMode,
+                    shuffle = shuffle,
+                    infinite = infinite,
                     inPlaylist = inPlaylist[item.id] == true,
                     downloaded = downloaded[item.id] == true,
                     onTogglePlay = { isPlaying = !isPlaying },
@@ -280,8 +313,14 @@ fun KuretuneApp() {
                             RepeatMode.One -> RepeatMode.Off
                         }
                     },
+                    onToggleLoop = {
+                        repeatMode = if (repeatMode == RepeatMode.One) RepeatMode.Off else RepeatMode.One
+                    },
+                    onToggleShuffle = { shuffle = !shuffle },
+                    onToggleInfinite = { infinite = !infinite },
                     onTogglePlaylist = { inPlaylist[item.id] = !(inPlaylist[item.id] ?: false) },
                     onToggleDownload = { downloaded[item.id] = !(downloaded[item.id] ?: false) },
+                    onPick = { open(it) },
                     onBack = ::closePlayer,
                     onDragBy = ::dragPlayerBy,
                     onDragEnd = ::endPlayerDrag,

@@ -1,7 +1,6 @@
 package com.kure.tune.ui
 
-import android.os.Build
-import android.widget.Toast
+import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -10,17 +9,13 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,11 +24,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,20 +41,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -71,12 +66,51 @@ import com.kure.tune.data.formatClock
 // Mode ulang lagu. Ditekan bergantian: mati, ulang semua, ulang satu lagu.
 enum class RepeatMode { Off, All, One }
 
-// Player besar. Dibuka dari mini player dengan gerakan yang sama seperti panel
-// titik tiga dulu: thumb bergerak dari pojok kiri mini ke tengah sambil membesar,
-// seluruh isi mini memudar, dan isi player besar memudar masuk.
+private enum class PlayerSheetKind { None, Queue, Lyrics }
+
+// Card mini player yang membesar. Digambar SEBELUM mini player supaya isi mini
+// player tetap terlihat di atasnya sambil memudar, sedangkan card-nya sendiri
+// benar-benar melar dari ukuran mini sampai menutupi satu layar.
+// Digambar dengan ukuran, bukan diperbesar sebagai kotak, supaya isinya tidak ikut
+// melar. Warnanya mulai dari warna card mini lalu beralih ke warna wallpaper.
+@Composable
+fun PlayerBackdrop(progress: () -> Float, miniBar: Rect) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .drawBehind {
+                val p = progress()
+                val start = if (miniBar.width > 0f) miniBar else Rect(Offset.Zero, size)
+                val left = start.left * (1f - p)
+                val topY = start.top * (1f - p)
+                val width = start.width + (size.width - start.width) * p
+                val height = start.height + (size.height - start.height) * p
+                val radius = 20.dp.toPx() * (1f - p)
+
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            lerp(Palette.CardHigh, Palette.CanopyMid, p),
+                            lerp(Palette.CardHigh, Palette.Paper, p),
+                            lerp(Palette.CardHigh, Palette.Deep, p),
+                        ),
+                        startY = topY,
+                        endY = topY + height,
+                    ),
+                    topLeft = Offset(left, topY),
+                    size = Size(width, height),
+                    cornerRadius = CornerRadius(radius, radius),
+                )
+            },
+    )
+}
+
+// Player besar. Isinya memudar masuk mengikuti gerakan card, sedangkan sampulnya
+// bergerak dari thumb mini ke tengah sambil membesar.
 @Composable
 fun NowPlaying(
     item: Item,
+    queue: List<Item>,
     progress: () -> Float,
     miniBar: Rect,
     miniThumb: Rect,
@@ -84,22 +118,28 @@ fun NowPlaying(
     positionSec: () -> Float,
     durationSec: Int,
     repeatMode: RepeatMode,
+    shuffle: Boolean,
+    infinite: Boolean,
     inPlaylist: Boolean,
     downloaded: Boolean,
     onTogglePlay: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onCycleRepeat: () -> Unit,
+    onToggleLoop: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onToggleInfinite: () -> Unit,
     onTogglePlaylist: () -> Unit,
     onToggleDownload: () -> Unit,
+    onPick: (Item) -> Unit,
     onBack: () -> Unit,
     onDragBy: (Float) -> Unit,
     onDragEnd: () -> Unit,
 ) {
-    var showLyrics by remember { mutableStateOf(true) }
     var artBounds by remember { mutableStateOf(Rect.Zero) }
+    var sheet by remember { mutableStateOf(PlayerSheetKind.None) }
+    var sheetVisible by remember { mutableStateOf(false) }
 
-    val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
 
     Box(
@@ -113,36 +153,10 @@ fun NowPlaying(
                 )
             },
     ) {
-        // Latar ini yang membesar: card mini player tumbuh sampai menutupi satu
-        // layar, sudutnya menyusut dari 20dp ke 0. Warnanya dari palet sendiri.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val p = progress()
-                    val start = if (miniBar.width > 0f) miniBar else Rect(Offset.Zero, size)
-                    val left = start.left * (1f - p)
-                    val top = start.top * (1f - p)
-                    val width = start.width + (size.width - start.width) * p
-                    val height = start.height + (size.height - start.height) * p
-                    val radius = 20.dp.toPx() * (1f - p)
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(Palette.CanopyMid, Palette.Paper, Palette.Deep),
-                            startY = top,
-                            endY = top + height,
-                        ),
-                        topLeft = Offset(left, top),
-                        size = Size(width, height),
-                        cornerRadius = CornerRadius(radius, radius),
-                        alpha = p,
-                    )
-                }
-                .pointerInput(Unit) { detectTapGestures { } },
-        )
+        // Lapisan bening yang menahan sentuhan supaya tidak menembus ke belakang.
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Sampul menyesuaikan tinggi layar supaya sisa isinya tidak terpotong.
             val artSize = minOf(maxWidth - 40.dp, maxHeight * 0.40f)
 
             Column(
@@ -152,11 +166,8 @@ fun NowPlaying(
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 8.dp),
             ) {
-                // Kepala: kembali di kiri, "Now playing" di tengah, titik tiga di kanan.
                 Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer { alpha = progress() },
+                    Modifier.fillMaxWidth().graphicsLayer { alpha = progress() },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PlayerButton(onClick = onBack) { BackGlyph(it, size = 22.dp) }
@@ -169,8 +180,6 @@ fun NowPlaying(
 
                 Spacer(Modifier.weight(1f))
 
-                // Sampul: satu-satunya bagian yang tidak memudar, karena dia yang
-                // bergerak dari thumb mini ke tengah dan membesar.
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -197,7 +206,6 @@ fun NowPlaying(
 
                 Spacer(Modifier.weight(1f))
 
-                // Judul dan nama pengunggah.
                 Column(Modifier.fillMaxWidth().graphicsLayer { alpha = progress() }) {
                     MarqueeText(
                         text = item.title,
@@ -209,15 +217,10 @@ fun NowPlaying(
                     Text(item.uploader, color = Palette.InkDim, fontSize = 13.sp, fontFamily = Type.Ui)
                 }
 
-                if (showLyrics) {
-                    Spacer(Modifier.height(14.dp))
-                    LyricStrip(Modifier.graphicsLayer { alpha = progress() }, positionSec = positionSec)
-                }
-
+                Spacer(Modifier.height(14.dp))
+                LyricStrip(Modifier.graphicsLayer { alpha = progress() }, positionSec = positionSec)
                 Spacer(Modifier.height(16.dp))
 
-                // Bar durasi, plus angka waktu yang bisa ditekan untuk membalik
-                // antara waktu berjalan dan sisa waktu.
                 Column(Modifier.fillMaxWidth().graphicsLayer { alpha = progress() }) {
                     Box(
                         Modifier
@@ -240,17 +243,13 @@ fun NowPlaying(
                     )
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TimeLabel(
-                            positionSec = positionSec,
-                            durationSec = durationSec,
-                        )
-                        }
+                        TimeLabel(positionSec = positionSec, durationSec = durationSec)
+                    }
                 }
 
                 Spacer(Modifier.height(14.dp))
 
-                // Tombol kontrol: masing-masing punya card sendiri. Previous dan
-                // next krem, pause hijau aksen dan lebih besar.
+                // Tombol kontrol: masing-masing punya card sendiri.
                 Row(
                     Modifier.fillMaxWidth().graphicsLayer { alpha = progress() },
                     horizontalArrangement = Arrangement.Center,
@@ -265,10 +264,9 @@ fun NowPlaying(
                     ControlButton(52.dp, Palette.Ink, Palette.AccentInk, onNext) { NextGlyph(it, size = 26.dp) }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
 
-                // Enam tombol kecil dalam satu kartu, tapi kartunya cuma sebesar
-                // ikonnya, tidak ditarik sampai tepi layar.
+                // Enam tombol kecil: card-nya krem supaya tidak menyatu dengan latar.
                 Row(
                     Modifier.fillMaxWidth().graphicsLayer { alpha = progress() },
                     horizontalArrangement = Arrangement.Center,
@@ -276,43 +274,85 @@ fun NowPlaying(
                     Row(
                         Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(Palette.CardHigh)
-                            .edge(RoundedCornerShape(50))
+                            .background(Palette.Ink)
                             .padding(horizontal = 5.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Daftar lagu berikutnya: halamannya belum ada, jadi belum bisa ditekan.
-                        SmallButton(active = false, onClick = null) { QueueMusicGlyph(it, size = 20.dp) }
+                        SmallButton(
+                            active = false,
+                            onClick = {
+                                sheet = PlayerSheetKind.Queue
+                                sheetVisible = true
+                            },
+                        ) { QueueMusicGlyph(it, size = 20.dp) }
 
-                        SmallButton(active = showLyrics, onClick = { showLyrics = !showLyrics }) {
-                            LyricsGlyph(it, size = 20.dp)
-                        }
+                        // Bukan lagi tombol nyala/mati untuk lirik kecil, tapi pembuka
+                        // panel lirik penuh.
+                        SmallButton(
+                            active = false,
+                            onClick = {
+                                sheet = PlayerSheetKind.Lyrics
+                                sheetVisible = true
+                            },
+                        ) { LyricsGlyph(it, size = 20.dp) }
 
                         SmallButton(active = repeatMode != RepeatMode.Off, onClick = onCycleRepeat) {
                             if (repeatMode == RepeatMode.One) RepeatOneGlyph(it, size = 20.dp) else RepeatGlyph(it, size = 20.dp)
                         }
 
-                        // Ikonnya ikut berubah kalau lagunya sudah masuk playlist.
                         SmallButton(active = inPlaylist, onClick = onTogglePlaylist) {
                             if (inPlaylist) PlaylistRemoveGlyph(it, size = 20.dp) else PlaylistAddGlyph(it, size = 20.dp)
                         }
 
+                        // Share membuka lembar berbagi Android.
                         SmallButton(active = false, onClick = {
-                            val ok = runCatching {
-                                clipboard.setText(AnnotatedString(item.title))
-                            }.isSuccess
-                            if (!ok) {
-                                Toast.makeText(context, "Could not copy this time", Toast.LENGTH_SHORT).show()
-                            } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                                Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, item.title)
+                                putExtra(Intent.EXTRA_TEXT, "${item.title} — ${item.uploader}")
+                            }
+                            runCatching {
+                                context.startActivity(Intent.createChooser(send, "Share"))
                             }
                         }) { ShareGlyph(it, size = 20.dp) }
 
-                        // Dan yang ini berubah kalau lagunya sudah diunduh.
                         SmallButton(active = downloaded, onClick = onToggleDownload) {
                             if (downloaded) DownloadOffGlyph(it, size = 20.dp) else DownloadTrayGlyph(it, size = 20.dp)
+                        }
                     }
                 }
+            }
+        }
+
+        if (sheet != PlayerSheetKind.None) {
+            PlayerSheet(
+                visible = sheetVisible,
+                onClosed = { sheet = PlayerSheetKind.None },
+            ) {
+                when (sheet) {
+                    PlayerSheetKind.Queue -> QueueSheet(
+                        queue = queue,
+                        current = item,
+                        shuffle = shuffle,
+                        loop = repeatMode == RepeatMode.One,
+                        infinite = infinite,
+                        onShuffle = onToggleShuffle,
+                        onLoop = onToggleLoop,
+                        onInfinite = onToggleInfinite,
+                        onPick = onPick,
+                    )
+
+                    PlayerSheetKind.Lyrics -> LyricsSheet(
+                        current = item,
+                        positionSec = positionSec,
+                        durationSec = durationSec,
+                        isPlaying = isPlaying,
+                        onTogglePlay = onTogglePlay,
+                        onPrev = onPrev,
+                        onNext = onNext,
+                    )
+
+                    PlayerSheetKind.None -> Unit
                 }
             }
         }
@@ -352,16 +392,18 @@ private fun ControlButton(
     }
 }
 
+// Di dalam card krem, tombol yang hidup ditandai lingkaran hijau aksen.
 @Composable
 private fun SmallButton(active: Boolean, onClick: (() -> Unit)?, glyph: @Composable (Color) -> Unit) {
     Box(
         Modifier
-            .size(38.dp)
+            .size(40.dp)
             .clip(CircleShape)
+            .background(if (active) Palette.Accent else Color.Transparent)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        glyph(if (active) Palette.Accent else Palette.InkDim)
+        glyph(if (active) Palette.AccentInk else Palette.AccentInk.copy(alpha = 0.5f))
     }
 }
 
@@ -385,9 +427,9 @@ private fun TimeLabel(positionSec: () -> Float, durationSec: Int) {
     )
 }
 
-// Satu baris lirik. Warnanya bergerak dari abu-abu ke putih mengikuti waktu, dan
-// saat barisnya habis, baris berikutnya naik dari bawah sementara yang lama naik
-// keluar sambil memudar.
+// Satu baris lirik di player. Warnanya bergerak dari abu-abu ke putih mengikuti
+// waktu, dan saat barisnya habis, baris berikutnya naik dari bawah sementara yang
+// lama naik keluar sambil memudar.
 @Composable
 private fun LyricStrip(modifier: Modifier, positionSec: () -> Float) {
     val lines = SampleLyrics
