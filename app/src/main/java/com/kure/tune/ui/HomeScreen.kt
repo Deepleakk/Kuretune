@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.sp
 import com.kure.tune.data.Artists
 import com.kure.tune.data.Collage
 import com.kure.tune.data.Community
-import com.kure.tune.data.HasHistory
 import com.kure.tune.data.Featured
 import com.kure.tune.data.Forgotten
 import com.kure.tune.data.Item
@@ -103,6 +102,9 @@ fun KuretuneApp() {
     var miniVisible by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<CollectionDetail?>(null) }
+    // Bagian Recently played baru muncul setelah satu lagu benar-benar diputar
+    // (nanti bisa juga karena sudah masuk akun).
+    var listened by remember { mutableStateOf(false) }
 
     // Keadaan pemutar. Transisinya satu angka: 0 = mini player, 1 = player penuh.
     val playerTransition = remember { Animatable(0f) }
@@ -121,6 +123,7 @@ fun KuretuneApp() {
         nowPlaying = item
         isPlaying = true
         miniVisible = true
+        listened = true
     }
 
     fun openPlayer() {
@@ -194,7 +197,12 @@ fun KuretuneApp() {
 
         Box(Modifier.fillMaxSize().statusBarsPadding()) {
             when (tab) {
-                Tab.Home -> HomeContent(order, onOpen = ::open, onSeeAll = { tab = Tab.User })
+                Tab.Home -> HomeContent(
+                    order = order,
+                    onOpen = ::open,
+                    onSeeAll = { tab = Tab.User },
+                    showRecentlyPlayed = listened,
+                )
                 Tab.Search -> PlaceholderScreen(
                     title = "Search",
                     note = "Searching arrives with the data layer. For now everything lives on Home.",
@@ -300,7 +308,12 @@ private fun shuffledSections(): List<HomeSection> = listOf(
 ).shuffled(Random)
 
 @Composable
-private fun HomeContent(order: List<HomeSection>, onOpen: (Item) -> Unit, onSeeAll: () -> Unit) {
+private fun HomeContent(
+    order: List<HomeSection>,
+    onOpen: (Item) -> Unit,
+    onSeeAll: () -> Unit,
+    showRecentlyPlayed: Boolean,
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 110.dp),
@@ -317,7 +330,7 @@ private fun HomeContent(order: List<HomeSection>, onOpen: (Item) -> Unit, onSeeA
 
         // Tempat tetap, tapi baru muncul kalau sudah ada riwayat dengar atau
         // sudah masuk akun.
-        if (HasHistory) {
+        if (showRecentlyPlayed) {
             item { SectionLabel("Recently played") }
             item { RecentRail(onOpen, onSeeAll) }
             item { Spacer(Modifier.height(28.dp)) }
@@ -372,6 +385,14 @@ private fun PlaceholderScreen(title: String, note: String) {
 
 /* ---------- Bagian atas ---------- */
 
+// Sapaan mengikuti jam di HP, bukan tulisan tetap.
+private fun greeting(): String = when (java.time.LocalTime.now().hour) {
+    in 4..10 -> "Good morning, user"
+    in 11..14 -> "Good afternoon, user"
+    in 15..18 -> "Good evening, user"
+    else -> "Good night, user"
+}
+
 @Composable
 private fun Masthead() {
     Row(
@@ -380,7 +401,7 @@ private fun Masthead() {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            "Good evening, user",
+            greeting(),
             color = Palette.Ink,
             fontSize = Dimens.greeting,
             fontWeight = FontWeight.Bold,

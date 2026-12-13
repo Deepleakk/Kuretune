@@ -54,10 +54,6 @@ val TopList = listOf(
     Item("t9", "Ruang Tunggu", "Kamar Senja", 2, 187),
 )
 
-// Riwayat dengar. Bagian "Recently played" di beranda baru muncul kalau sudah
-// ada riwayat (pernah memutar satu lagu) atau sudah masuk akun.
-const val HasHistory = true
-
 val RecentHistory = listOf(
     Item("h1", "Sinyal Malam", "Frekuensi", 5, 186),
     Item("h2", "Peron 4", "Kamar Senja", 0, 193),

@@ -3,6 +3,7 @@ package com.kure.tune.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
@@ -58,6 +62,7 @@ import com.kure.tune.data.ShelfKind
 import com.kure.tune.data.Shelves
 import com.kure.tune.data.TopList
 import com.kure.tune.data.formatDuration
+import kotlin.math.roundToInt
 
 private const val RepoUrl = "https://github.com/Deepleakk/Kuretune"
 
@@ -74,6 +79,7 @@ private enum class SortKey(val label: String) {
     Added("Date added"),
     Tracks("Track count"),
     LastPlayed("Last played"),
+    Custom("Custom order"),
 }
 
 // Layar user. Pil di bawah judul berlaku sebagai tab, bentuknya sama dengan pil
@@ -377,33 +383,58 @@ private fun PlaylistPane(onOpenDetail: (CollectionDetail) -> Unit) {
     var sortKey by rememberSaveable { mutableStateOf(SortKey.Name) }
     var ascending by rememberSaveable { mutableStateOf(true) }
     var query by rememberSaveable { mutableStateOf("") }
+    var unlocked by rememberSaveable { mutableStateOf(false) }
 
-    val shown = remember(sortKey, ascending, query) {
-        val comparator: Comparator<Playlist> = when (sortKey) {
-            SortKey.Name -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
-            SortKey.Artist -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.author }
-            SortKey.Added -> compareBy { it.addedDaysAgo }
-            SortKey.Tracks -> compareBy { it.trackCount }
-            SortKey.LastPlayed -> compareBy { it.lastPlayedDaysAgo }
+    // Urutan sendiri: hanya untuk tata letak list, dan hanya setelah gembok dibuka.
+    var order by remember { mutableStateOf(LibraryPlaylists) }
+    val customAllowed = view == PlaylistView.List
+    val activeSort = if (!customAllowed && sortKey == SortKey.Custom) SortKey.Name else sortKey
+    val reorderable = customAllowed && activeSort == SortKey.Custom && unlocked && query.isBlank()
+
+    val shown = remember(order, activeSort, ascending, query) {
+        val base = if (activeSort == SortKey.Custom) {
+            order
+        } else {
+            val comparator: Comparator<Playlist> = when (activeSort) {
+                SortKey.Name -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+                SortKey.Artist -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.author }
+                SortKey.Added -> compareBy { it.addedDaysAgo }
+                SortKey.Tracks -> compareBy { it.trackCount }
+                SortKey.LastPlayed -> compareBy { it.lastPlayedDaysAgo }
+                SortKey.Custom -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+            }
+            order.sortedWith(if (ascending) comparator else comparator.reversed())
         }
         val needle = query.trim()
-        LibraryPlaylists
-            .filter {
-                needle.isEmpty() ||
-                    it.title.contains(needle, ignoreCase = true) ||
+        if (needle.isEmpty()) {
+            base
+        } else {
+            base.filter {
+                it.title.contains(needle, ignoreCase = true) ||
                     it.author.contains(needle, ignoreCase = true)
             }
-            .sortedWith(if (ascending) comparator else comparator.reversed())
+        }
+    }
+
+    fun move(from: Int, steps: Int) {
+        val target = from + steps
+        if (target !in order.indices) return
+        val list = order.toMutableList()
+        list.add(target, list.removeAt(from))
+        order = list
     }
 
     Column(Modifier.fillMaxWidth()) {
         Toolbar(
             view = view,
-            sortKey = sortKey,
+            sortKey = activeSort,
             ascending = ascending,
+            customAllowed = customAllowed,
+            unlocked = unlocked,
             onView = { view = it },
             onSort = { sortKey = it },
             onDirection = { ascending = it },
+            onToggleLock = { unlocked = !unlocked },
         )
         Spacer(Modifier.height(12.dp))
         SearchField(query, onChange = { query = it })
@@ -420,8 +451,13 @@ private fun PlaylistPane(onOpenDetail: (CollectionDetail) -> Unit) {
         } else {
             when (view) {
                 PlaylistView.List -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    shown.forEach { playlist ->
-                        PlaylistRow(playlist) { onOpenDetail(playlistDetail(playlist)) }
+                    shown.forEachIndexed { index, playlist ->
+                        PlaylistRow(
+                            playlist = playlist,
+                            showHandle = reorderable,
+                            onClick = { onOpenDetail(playlistDetail(playlist)) },
+                            onMove = { steps -> move(index, steps) },
+                        )
                     }
                 }
                 PlaylistView.Grid2 -> PlaylistGrid(shown, columns = 2) { onOpenDetail(playlistDetail(it)) }
@@ -452,12 +488,26 @@ private fun Toolbar(
     view: PlaylistView,
     sortKey: SortKey,
     ascending: Boolean,
+    customAllowed: Boolean,
+    unlocked: Boolean,
     onView: (PlaylistView) -> Unit,
     onSort: (SortKey) -> Unit,
     onDirection: (Boolean) -> Unit,
+    onToggleLock: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        SortControl(sortKey, ascending, onSort, onDirection)
+        // Gembok muncul di kiri chip sortir waktu urutannya mode custom.
+        if (customAllowed && sortKey == SortKey.Custom) {
+            Box(
+                Modifier.size(38.dp).clip(CircleShape).clickable(onClick = onToggleLock),
+                contentAlignment = Alignment.Center,
+            ) {
+                LockGlyph(if (unlocked) Palette.Accent else Palette.InkDim, closed = !unlocked)
+            }
+            Spacer(Modifier.width(8.dp))
+        }
+
+        SortControl(sortKey, ascending, customAllowed, onSort, onDirection)
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             ViewButton(view == PlaylistView.List, onClick = { onView(PlaylistView.List) }) { ListViewGlyph(it) }
@@ -471,6 +521,7 @@ private fun Toolbar(
 private fun SortControl(
     sortKey: SortKey,
     ascending: Boolean,
+    customAllowed: Boolean,
     onSort: (SortKey) -> Unit,
     onDirection: (Boolean) -> Unit,
 ) {
@@ -479,6 +530,8 @@ private fun SortControl(
         ascending = ascending,
         options = SortKey.entries.map { it.label },
         selectedIndex = sortKey.ordinal,
+        // Custom order tidak berlaku untuk tata letak grid.
+        optionEnabled = { customAllowed || SortKey.entries[it] != SortKey.Custom },
         onSelect = { onSort(SortKey.entries[it]) },
         onDirection = onDirection,
     )
@@ -533,10 +586,15 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun PlaylistRow(playlist: Playlist, onClick: () -> Unit) {
+private fun PlaylistRow(playlist: Playlist, showHandle: Boolean, onClick: () -> Unit, onMove: (Int) -> Unit) {
+    var dragY by remember { mutableStateOf(0f) }
+    var rowHeight by remember { mutableStateOf(1f) }
+
     Row(
         Modifier
             .fillMaxWidth()
+            .onSizeChanged { rowHeight = it.height.toFloat().coerceAtLeast(1f) }
+            .graphicsLayer { translationY = dragY }
             .clickable(onClick = onClick)
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card.copy(alpha = 0.92f))
@@ -551,6 +609,27 @@ private fun PlaylistRow(playlist: Playlist, onClick: () -> Unit) {
             Text(playlist.author, color = Palette.InkDim, fontSize = 11.sp, fontFamily = Type.Ui, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text("${playlist.trackCount} tracks", color = Palette.InkDim, fontSize = 10.sp, fontFamily = Type.Ui)
+
+        if (showHandle) {
+            Box(
+                Modifier
+                    .padding(start = 10.dp, end = 6.dp)
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { _, delta -> dragY += delta },
+                            onDragEnd = {
+                                val steps = (dragY / rowHeight).roundToInt()
+                                dragY = 0f
+                                if (steps != 0) onMove(steps)
+                            },
+                            onDragCancel = { dragY = 0f },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                HandleGlyph(Palette.InkDim, size = 20.dp)
+            }
+        }
     }
 }
 
