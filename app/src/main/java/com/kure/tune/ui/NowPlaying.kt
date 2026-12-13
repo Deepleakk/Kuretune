@@ -42,9 +42,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -76,6 +78,7 @@ enum class RepeatMode { Off, All, One }
 fun NowPlaying(
     item: Item,
     progress: () -> Float,
+    miniBar: Rect,
     miniThumb: Rect,
     isPlaying: Boolean,
     positionSec: () -> Float,
@@ -110,12 +113,31 @@ fun NowPlaying(
                 )
             },
     ) {
-        // Latar memudar masuk mengikuti gerakan, warnanya sama dengan wallpaper.
+        // Latar ini yang membesar: card mini player tumbuh sampai menutupi satu
+        // layar, sudutnya menyusut dari 20dp ke 0. Warnanya dari palet sendiri.
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Palette.CanopyMid, Palette.Paper, Palette.Deep)))
-                .graphicsLayer { alpha = progress() }
+                .drawBehind {
+                    val p = progress()
+                    val start = if (miniBar.width > 0f) miniBar else Rect(Offset.Zero, size)
+                    val left = start.left * (1f - p)
+                    val top = start.top * (1f - p)
+                    val width = start.width + (size.width - start.width) * p
+                    val height = start.height + (size.height - start.height) * p
+                    val radius = 20.dp.toPx() * (1f - p)
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Palette.CanopyMid, Palette.Paper, Palette.Deep),
+                            startY = top,
+                            endY = top + height,
+                        ),
+                        topLeft = Offset(left, top),
+                        size = Size(width, height),
+                        cornerRadius = CornerRadius(radius, radius),
+                        alpha = p,
+                    )
+                }
                 .pointerInput(Unit) { detectTapGestures { } },
         )
 
@@ -222,77 +244,75 @@ fun NowPlaying(
                             positionSec = positionSec,
                             durationSec = durationSec,
                         )
-                    }
+                        }
                 }
 
                 Spacer(Modifier.height(14.dp))
 
-                // Tombol kontrol. Tombol pause lebih besar dari dua lainnya.
+                // Tombol kontrol: masing-masing punya card sendiri. Previous dan
+                // next krem, pause hijau aksen dan lebih besar.
                 Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer { alpha = progress() }
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(Palette.Card.copy(alpha = 0.92f))
-                        .edge(RoundedCornerShape(26.dp))
-                        .padding(vertical = 10.dp),
+                    Modifier.fillMaxWidth().graphicsLayer { alpha = progress() },
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ControlButton(48.dp, primary = false, onClick = onPrev) { PrevGlyph(it, size = 26.dp) }
-                    Spacer(Modifier.width(18.dp))
-                    ControlButton(64.dp, primary = true, onClick = onTogglePlay) {
-                        if (isPlaying) PauseGlyph(it, size = 32.dp) else PlaySolidGlyph(it, size = 32.dp)
+                    ControlButton(52.dp, Palette.Ink, Palette.AccentInk, onPrev) { PrevGlyph(it, size = 26.dp) }
+                    Spacer(Modifier.width(16.dp))
+                    ControlButton(64.dp, Palette.Accent, Palette.AccentInk, onTogglePlay) {
+                        if (isPlaying) PauseGlyph(it, size = 30.dp) else PlaySolidGlyph(it, size = 30.dp)
                     }
-                    Spacer(Modifier.width(18.dp))
-                    ControlButton(48.dp, primary = false, onClick = onNext) { NextGlyph(it, size = 26.dp) }
+                    Spacer(Modifier.width(16.dp))
+                    ControlButton(52.dp, Palette.Ink, Palette.AccentInk, onNext) { NextGlyph(it, size = 26.dp) }
                 }
 
                 Spacer(Modifier.height(10.dp))
 
-                // Enam tombol kecil dalam satu kartu.
+                // Enam tombol kecil dalam satu kartu, tapi kartunya cuma sebesar
+                // ikonnya, tidak ditarik sampai tepi layar.
                 Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer { alpha = progress() }
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Palette.Card.copy(alpha = 0.92f))
-                        .edge(RoundedCornerShape(22.dp))
-                        .padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
+                    Modifier.fillMaxWidth().graphicsLayer { alpha = progress() },
+                    horizontalArrangement = Arrangement.Center,
                 ) {
-                    // Daftar lagu berikutnya: halamannya belum ada, jadi belum bisa ditekan.
-                    SmallButton(active = false, onClick = null) { QueueMusicGlyph(it, size = 20.dp) }
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Palette.CardHigh)
+                            .edge(RoundedCornerShape(50))
+                            .padding(horizontal = 5.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // Daftar lagu berikutnya: halamannya belum ada, jadi belum bisa ditekan.
+                        SmallButton(active = false, onClick = null) { QueueMusicGlyph(it, size = 20.dp) }
 
-                    SmallButton(active = showLyrics, onClick = { showLyrics = !showLyrics }) {
-                        LyricsGlyph(it, size = 20.dp)
-                    }
-
-                    SmallButton(active = repeatMode != RepeatMode.Off, onClick = onCycleRepeat) {
-                        if (repeatMode == RepeatMode.One) RepeatOneGlyph(it, size = 20.dp) else RepeatGlyph(it, size = 20.dp)
-                    }
-
-                    // Ikonnya ikut berubah kalau lagunya sudah masuk playlist.
-                    SmallButton(active = inPlaylist, onClick = onTogglePlaylist) {
-                        if (inPlaylist) PlaylistRemoveGlyph(it, size = 20.dp) else PlaylistAddGlyph(it, size = 20.dp)
-                    }
-
-                    SmallButton(active = false, onClick = {
-                        val ok = runCatching {
-                            clipboard.setText(AnnotatedString(item.title))
-                        }.isSuccess
-                        if (!ok) {
-                            Toast.makeText(context, "Could not copy this time", Toast.LENGTH_SHORT).show()
-                        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                            Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                        SmallButton(active = showLyrics, onClick = { showLyrics = !showLyrics }) {
+                            LyricsGlyph(it, size = 20.dp)
                         }
-                    }) { ShareGlyph(it, size = 20.dp) }
 
-                    // Dan yang ini berubah kalau lagunya sudah diunduh.
-                    SmallButton(active = downloaded, onClick = onToggleDownload) {
-                        if (downloaded) DownloadOffGlyph(it, size = 20.dp) else DownloadTrayGlyph(it, size = 20.dp)
+                        SmallButton(active = repeatMode != RepeatMode.Off, onClick = onCycleRepeat) {
+                            if (repeatMode == RepeatMode.One) RepeatOneGlyph(it, size = 20.dp) else RepeatGlyph(it, size = 20.dp)
+                        }
+
+                        // Ikonnya ikut berubah kalau lagunya sudah masuk playlist.
+                        SmallButton(active = inPlaylist, onClick = onTogglePlaylist) {
+                            if (inPlaylist) PlaylistRemoveGlyph(it, size = 20.dp) else PlaylistAddGlyph(it, size = 20.dp)
+                        }
+
+                        SmallButton(active = false, onClick = {
+                            val ok = runCatching {
+                                clipboard.setText(AnnotatedString(item.title))
+                            }.isSuccess
+                            if (!ok) {
+                                Toast.makeText(context, "Could not copy this time", Toast.LENGTH_SHORT).show()
+                            } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                            }
+                        }) { ShareGlyph(it, size = 20.dp) }
+
+                        // Dan yang ini berubah kalau lagunya sudah diunduh.
+                        SmallButton(active = downloaded, onClick = onToggleDownload) {
+                            if (downloaded) DownloadOffGlyph(it, size = 20.dp) else DownloadTrayGlyph(it, size = 20.dp)
                     }
+                }
                 }
             }
         }
@@ -313,16 +333,22 @@ private fun PlayerButton(onClick: (() -> Unit)?, glyph: @Composable (Color) -> U
 }
 
 @Composable
-private fun ControlButton(size: androidx.compose.ui.unit.Dp, primary: Boolean, onClick: () -> Unit, glyph: @Composable (Color) -> Unit) {
+private fun ControlButton(
+    size: androidx.compose.ui.unit.Dp,
+    background: Color,
+    tint: Color,
+    onClick: () -> Unit,
+    glyph: @Composable (Color) -> Unit,
+) {
     Box(
         Modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (primary) Palette.Accent else Palette.CardHigh)
+            .background(background)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        glyph(if (primary) Palette.AccentInk else Palette.Ink)
+        glyph(tint)
     }
 }
 
@@ -330,7 +356,7 @@ private fun ControlButton(size: androidx.compose.ui.unit.Dp, primary: Boolean, o
 private fun SmallButton(active: Boolean, onClick: (() -> Unit)?, glyph: @Composable (Color) -> Unit) {
     Box(
         Modifier
-            .size(44.dp)
+            .size(38.dp)
             .clip(CircleShape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,

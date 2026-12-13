@@ -86,7 +86,15 @@ fun KuretuneApp() {
     var tab by remember { mutableStateOf(Tab.Home) }
 
     // Urutan bagian tengah diacak tiap aplikasi dibuka.
-    val order = remember { shuffledMiddle() }
+    // Diacak lagi tiap kali beranda dibuka, bukan sekali per proses, supaya
+    // susunannya tidak terlihat itu-itu saja.
+    var order by remember { mutableStateOf(shuffledSections()) }
+    fun reshuffle() {
+        var next = shuffledSections()
+        // Jangan sampai hasil acaknya kebetulan sama persis dengan yang sekarang.
+        while (next == order) next = shuffledSections()
+        order = next
+    }
 
     // Sementara belum ada pemutar besar: setiap kartu yang ditekan membuka mini
     // player, dan tombol previous/next berjalan pada satu daftar lagu contoh.
@@ -198,7 +206,10 @@ fun KuretuneApp() {
         // Dock melayang: jarak 15 dp dari bawah, ditambah ruang tombol sistem.
         FloatingDock(
             selected = tab,
-            onSelect = { tab = it },
+            onSelect = {
+                tab = it
+                if (it == Tab.Home) reshuffle()
+            },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -243,6 +254,7 @@ fun KuretuneApp() {
                 NowPlaying(
                     item = item,
                     progress = { playerTransition.value },
+                    miniBar = miniGeometry?.bar ?: Rect.Zero,
                     miniThumb = miniGeometry?.thumb ?: Rect.Zero,
                     isPlaying = isPlaying,
                     positionSec = { position.value },
@@ -275,15 +287,16 @@ private fun playbackQueue(): List<Item> =
     (Featured + RecentHistory + Collage + QuickPicks + ListenAgain + Forgotten + Mixes)
         .distinctBy { it.id }
 
-// Hanya bagian tengah yang diacak. Made for you selalu di atas, Listen again
-// selalu di bawah, dan Recently played punya tempat tetap setelah Made for you.
-private fun shuffledMiddle(): List<HomeSection> = listOf(
+// Yang tetap cuma dua: Made for you di paling atas dan Recently played persis di
+// bawahnya. Sisanya, termasuk Listen again, ikut diacak.
+private fun shuffledSections(): List<HomeSection> = listOf(
     HomeSection.PlaylistList,
     HomeSection.Collage,
     HomeSection.Songs,
     HomeSection.ForgottenRail,
     HomeSection.ArtistRail,
     HomeSection.MixGrid,
+    HomeSection.WideRail,
 ).shuffled(Random)
 
 @Composable
@@ -337,14 +350,14 @@ private fun HomeContent(order: List<HomeSection>, onOpen: (Item) -> Unit, onSeeA
                     item { SectionLabel("Mixes for tonight") }
                     item { MixGrid(onOpen) }
                 }
-                HomeSection.WideRail -> Unit
+                HomeSection.WideRail -> {
+                    item { SectionLabel("Listen again") }
+                    item { WideRail(ListenAgain, onOpen) }
+                }
             }
             item { Spacer(Modifier.height(28.dp)) }
         }
 
-        // Tetap paling bawah.
-        item { SectionLabel("Listen again") }
-        item { WideRail(ListenAgain, onOpen) }
     }
 }
 
