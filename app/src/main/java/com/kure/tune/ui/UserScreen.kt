@@ -86,7 +86,7 @@ private enum class SortKey(val label: String) {
 // saran di beranda. Isi tab Library memakai sistem kolase: satu petak lebar di
 // atas, empat petak persegi panjang di bawahnya.
 @Composable
-fun UserScreen(onOpenDetail: (CollectionDetail) -> Unit) {
+fun UserScreen(onOpenDetail: (CollectionDetail) -> Unit, onRowMenu: (Playlist) -> Unit) {
     var pill by remember { mutableStateOf(UserPill.Library) }
 
     Column(
@@ -102,7 +102,7 @@ fun UserScreen(onOpenDetail: (CollectionDetail) -> Unit) {
 
         when (pill) {
             UserPill.Library -> LibraryPane(onOpenDetail)
-            UserPill.Playlists -> PlaylistPane(onOpenDetail)
+            UserPill.Playlists -> PlaylistPane(onOpenDetail, onRowMenu)
         }
     }
 }
@@ -378,7 +378,7 @@ private fun GitHubCard() {
 /* ---------- Tab Playlists ---------- */
 
 @Composable
-private fun PlaylistPane(onOpenDetail: (CollectionDetail) -> Unit) {
+private fun PlaylistPane(onOpenDetail: (CollectionDetail) -> Unit, onRowMenu: (Playlist) -> Unit) {
     var view by rememberSaveable { mutableStateOf(PlaylistView.List) }
     var sortKey by rememberSaveable { mutableStateOf(SortKey.Name) }
     var ascending by rememberSaveable { mutableStateOf(true) }
@@ -457,6 +457,7 @@ private fun PlaylistPane(onOpenDetail: (CollectionDetail) -> Unit) {
                             showHandle = reorderable,
                             onClick = { onOpenDetail(playlistDetail(playlist)) },
                             onMove = { steps -> move(index, steps) },
+                            onMenu = { onRowMenu(playlist) },
                         )
                     }
                 }
@@ -586,7 +587,13 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun PlaylistRow(playlist: Playlist, showHandle: Boolean, onClick: () -> Unit, onMove: (Int) -> Unit) {
+private fun PlaylistRow(
+    playlist: Playlist,
+    showHandle: Boolean,
+    onClick: () -> Unit,
+    onMove: (Int) -> Unit,
+    onMenu: () -> Unit,
+) {
     var dragY by remember { mutableStateOf(0f) }
     var rowHeight by remember { mutableStateOf(1f) }
 
@@ -609,6 +616,14 @@ private fun PlaylistRow(playlist: Playlist, showHandle: Boolean, onClick: () -> 
             Text(playlist.author, color = Palette.InkDim, fontSize = 11.sp, fontFamily = Type.Ui, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text("${playlist.trackCount} tracks", color = Palette.InkDim, fontSize = 10.sp, fontFamily = Type.Ui)
+
+        // Titik tiga untuk menu playlist.
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onMenu),
+            contentAlignment = Alignment.Center,
+        ) {
+            DotsGlyph(Palette.InkDim, size = 20.dp)
+        }
 
         if (showHandle) {
             Box(

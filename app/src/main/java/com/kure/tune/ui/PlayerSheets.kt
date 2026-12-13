@@ -225,7 +225,7 @@ fun NowCard(item: Item) {
     Row(
         Modifier
             .fillMaxWidth()
-            .aspectRatio(2.4f)
+            .aspectRatio(4f)
             .clip(RoundedCornerShape(Dimens.radius))
             .background(Palette.Card)
             .edge()
@@ -268,22 +268,9 @@ fun LyricsSheet(
         NowCard(current)
         Spacer(Modifier.height(16.dp))
 
-        // Sampul dan asal liriknya.
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier
-                    .size(140.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(ToneColors[current.tone % ToneColors.size]),
-                contentAlignment = Alignment.Center,
-            ) {
-                MusicNoteGlyph(Palette.Ink.copy(alpha = 0.6f), size = 40.dp)
-            }
-            Spacer(Modifier.height(8.dp))
-            Text("source: lrc.red", color = Palette.InkDim, fontSize = 11.sp, fontFamily = Type.Ui)
-        }
-
-        Spacer(Modifier.height(16.dp))
+        // Cukup tulisan sumbernya, tanpa sampul kedua dan tanpa card.
+        Text("source: lrc.red", color = Palette.InkDim, fontSize = 11.sp, fontFamily = Type.Ui)
+        Spacer(Modifier.height(14.dp))
         FullLyrics(Modifier.weight(1f), positionSec = positionSec)
 
         Spacer(Modifier.height(12.dp))

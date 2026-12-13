@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
@@ -41,11 +42,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import com.kure.tune.data.Artists
@@ -97,11 +101,11 @@ fun KuretuneApp() {
 
     // Sementara belum ada pemutar besar: setiap kartu yang ditekan membuka mini
     // player, dan tombol previous/next berjalan pada satu daftar lagu contoh.
-    val baseQueue = remember { playbackQueue() }
+    // Daftar antrean tetap urut seperti aslinya. Shuffle tidak mengubah daftarnya,
+    // cuma membuat lagu berikutnya melompat ke pilihan acak.
+    val queue = remember { mutableStateListOf<Item>().apply { addAll(playbackQueue()) } }
     var shuffle by remember { mutableStateOf(false) }
     var infinite by remember { mutableStateOf(true) }
-    // Urutan antrean ikut diacak kalau shuffle hidup.
-    val queue = remember(shuffle) { if (shuffle) baseQueue.shuffled() else baseQueue }
     var nowPlaying by remember { mutableStateOf<Item?>(null) }
     var miniVisible by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -118,6 +122,12 @@ fun KuretuneApp() {
     var repeatMode by remember { mutableStateOf(RepeatMode.Off) }
     val inPlaylist = remember { mutableStateMapOf<String, Boolean>() }
     val downloaded = remember { mutableStateMapOf<String, Boolean>() }
+    val liked = remember { mutableStateMapOf<String, Boolean>() }
+    val playlistDownloaded = remember { mutableStateMapOf<String, Boolean>() }
+    var screenSize by remember { mutableStateOf(Size.Zero) }
+    var actionMenu by remember { mutableStateOf<ActionMenuTarget?>(null) }
+    var actionMenuVisible by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val closeDistance = with(density) { 340.dp.toPx() }
@@ -165,7 +175,60 @@ fun KuretuneApp() {
         val current = nowPlaying ?: return
         val index = queue.indexOfFirst { it.id == current.id }
         if (index < 0) return
-        nowPlaying = queue[(index + delta + queue.size) % queue.size]
+        if (shuffle && queue.size > 1) {
+            // Shuffle: daftarnya diam, yang diacak cuma pilihan lagunya.
+            var pick = index
+            while (pick == index) pick = queue.indices.random()
+            nowPlaying = queue[pick]
+        } else {
+            nowPlaying = queue[(index + delta + queue.size) % queue.size]
+        }
+    }
+
+    fun addToQueue(item: Item) {
+        val current = nowPlaying
+        val at = if (current == null) queue.size else queue.indexOfFirst { it.id == current.id } + 1
+        queue.add(at.coerceIn(0, queue.size), item)
+    }
+
+    fun openSongMenu(item: Item) {
+        actionMenu = ActionMenuTarget(
+            title = item.title,
+            subtitle = item.uploader,
+            actions = songMenu(
+                liked = liked[item.id] == true,
+                inPlaylist = inPlaylist[item.id] == true,
+                downloaded = downloaded[item.id] == true,
+                onLike = { liked[item.id] = !(liked[item.id] ?: false) },
+                onAddToQueue = { addToQueue(item) },
+                onTogglePlaylist = { inPlaylist[item.id] = !(inPlaylist[item.id] ?: false) },
+                onToggleDownload = { downloaded[item.id] = !(downloaded[item.id] ?: false) },
+                onShare = { shareText(context, item.title, item.uploader) },
+            ),
+        )
+        actionMenuVisible = true
+    }
+
+    fun openCollectionMenu(title: String, subtitle: String, tracks: List<Item>, isPlaylist: Boolean) {
+        val key = "$title|$subtitle"
+        val alreadyDownloaded = playlistDownloaded[key] == true
+        val actions = if (isPlaylist) {
+            playlistMenu(
+                downloaded = alreadyDownloaded,
+                onAddToQueue = { tracks.forEach { addToQueue(it) } },
+                onToggleDownload = { playlistDownloaded[key] = !alreadyDownloaded },
+                onShare = { shareText(context, title, subtitle) },
+            )
+        } else {
+            songListMenu(
+                downloaded = alreadyDownloaded,
+                onAddToQueue = { tracks.forEach { addToQueue(it) } },
+                onToggleDownload = { playlistDownloaded[key] = !alreadyDownloaded },
+                onShare = { shareText(context, title, subtitle) },
+            )
+        }
+        actionMenu = ActionMenuTarget(title = title, subtitle = subtitle, actions = actions)
+        actionMenuVisible = true
     }
 
     // Posisi lagu berjalan selama tidak dijeda. Durasinya masih contoh.
@@ -200,8 +263,13 @@ fun KuretuneApp() {
     // Tombol kembali perangkat: player besar dulu, baru layar koleksi.
     BackHandler(enabled = detail != null) { detail = null }
     BackHandler(enabled = playerOpen) { closePlayer() }
+    BackHandler(enabled = actionMenuVisible) { actionMenuVisible = false }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onSizeChanged { screenSize = Size(it.width.toFloat(), it.height.toFloat()) },
+    ) {
         // Latar: 35% atas hijau, 65% bawah gelap. Bukan hitam pekat.
         Box(
             Modifier
@@ -228,7 +296,17 @@ fun KuretuneApp() {
                     title = "Search",
                     note = "Searching arrives with the data layer. For now everything lives on Home.",
                 )
-                Tab.User -> UserScreen(onOpenDetail = { detail = it })
+                Tab.User -> UserScreen(
+                    onOpenDetail = { detail = it },
+                    onRowMenu = { playlist ->
+                        openCollectionMenu(
+                            title = playlist.title,
+                            subtitle = "${playlist.trackCount} tracks · ${playlist.author}",
+                            tracks = playlist.tracks,
+                            isPlaylist = true,
+                        )
+                    },
+                )
             }
         }
 
@@ -251,16 +329,15 @@ fun KuretuneApp() {
                 detail = current,
                 onBack = { detail = null },
                 onOpen = ::open,
+                onOpenMenu = {
+                    openCollectionMenu(
+                        title = current.title,
+                        subtitle = "${current.tracks.size} songs",
+                        tracks = current.tracks,
+                        isPlaylist = current.hasHero,
+                    )
+                },
                 modifier = Modifier.fillMaxSize(),
-            )
-        }
-
-        // Card mini player yang membesar. Digambar sebelum mini player supaya isi
-        // mini player masih terlihat di atasnya sambil memudar.
-        if (playerOpen) {
-            PlayerBackdrop(
-                progress = { playerTransition.value },
-                miniBar = miniGeometry?.bar ?: Rect.Zero,
             )
         }
 
@@ -272,6 +349,7 @@ fun KuretuneApp() {
                 isPlaying = isPlaying,
                 interactive = !playerOpen,
                 playerFade = { playerTransition.value },
+                screenSize = screenSize,
                 onPrev = { step(-1) },
                 onNext = { step(1) },
                 onTogglePlay = { isPlaying = !isPlaying },
@@ -293,7 +371,6 @@ fun KuretuneApp() {
                     item = item,
                     queue = queue,
                     progress = { playerTransition.value },
-                    miniBar = miniGeometry?.bar ?: Rect.Zero,
                     miniThumb = miniGeometry?.thumb ?: Rect.Zero,
                     isPlaying = isPlaying,
                     positionSec = { position.value },
@@ -321,11 +398,20 @@ fun KuretuneApp() {
                     onTogglePlaylist = { inPlaylist[item.id] = !(inPlaylist[item.id] ?: false) },
                     onToggleDownload = { downloaded[item.id] = !(downloaded[item.id] ?: false) },
                     onPick = { open(it) },
+                    onOpenMenu = { openSongMenu(item) },
                     onBack = ::closePlayer,
                     onDragBy = ::dragPlayerBy,
                     onDragEnd = ::endPlayerDrag,
                 )
             }
+        }
+        if (actionMenu != null) {
+            ActionSheet(
+                visible = actionMenuVisible,
+                target = actionMenu,
+                onRequestClose = { actionMenuVisible = false },
+                onClosed = { actionMenu = null },
+            )
         }
     }
 }

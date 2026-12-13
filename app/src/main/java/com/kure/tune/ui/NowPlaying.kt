@@ -1,6 +1,5 @@
 package com.kure.tune.ui
 
-import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -38,18 +37,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -68,43 +63,6 @@ enum class RepeatMode { Off, All, One }
 
 private enum class PlayerSheetKind { None, Queue, Lyrics }
 
-// Card mini player yang membesar. Digambar SEBELUM mini player supaya isi mini
-// player tetap terlihat di atasnya sambil memudar, sedangkan card-nya sendiri
-// benar-benar melar dari ukuran mini sampai menutupi satu layar.
-// Digambar dengan ukuran, bukan diperbesar sebagai kotak, supaya isinya tidak ikut
-// melar. Warnanya mulai dari warna card mini lalu beralih ke warna wallpaper.
-@Composable
-fun PlayerBackdrop(progress: () -> Float, miniBar: Rect) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .drawBehind {
-                val p = progress()
-                val start = if (miniBar.width > 0f) miniBar else Rect(Offset.Zero, size)
-                val left = start.left * (1f - p)
-                val topY = start.top * (1f - p)
-                val width = start.width + (size.width - start.width) * p
-                val height = start.height + (size.height - start.height) * p
-                val radius = 20.dp.toPx() * (1f - p)
-
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            lerp(Palette.CardHigh, Palette.CanopyMid, p),
-                            lerp(Palette.CardHigh, Palette.Paper, p),
-                            lerp(Palette.CardHigh, Palette.Deep, p),
-                        ),
-                        startY = topY,
-                        endY = topY + height,
-                    ),
-                    topLeft = Offset(left, topY),
-                    size = Size(width, height),
-                    cornerRadius = CornerRadius(radius, radius),
-                )
-            },
-    )
-}
-
 // Player besar. Isinya memudar masuk mengikuti gerakan card, sedangkan sampulnya
 // bergerak dari thumb mini ke tengah sambil membesar.
 @Composable
@@ -112,7 +70,6 @@ fun NowPlaying(
     item: Item,
     queue: List<Item>,
     progress: () -> Float,
-    miniBar: Rect,
     miniThumb: Rect,
     isPlaying: Boolean,
     positionSec: () -> Float,
@@ -132,6 +89,7 @@ fun NowPlaying(
     onTogglePlaylist: () -> Unit,
     onToggleDownload: () -> Unit,
     onPick: (Item) -> Unit,
+    onOpenMenu: () -> Unit,
     onBack: () -> Unit,
     onDragBy: (Float) -> Unit,
     onDragEnd: () -> Unit,
@@ -174,8 +132,7 @@ fun NowPlaying(
                     Spacer(Modifier.weight(1f))
                     Text("Now playing", color = Palette.InkDim, fontSize = 11.sp, fontFamily = Type.Ui, letterSpacing = 1.5.sp)
                     Spacer(Modifier.weight(1f))
-                    // Titik tiga sengaja belum bisa ditekan.
-                    PlayerButton(onClick = null) { DotsGlyph(it, size = 22.dp) }
+                    PlayerButton(onClick = onOpenMenu) { DotsGlyph(it, size = 22.dp) }
                 }
 
                 Spacer(Modifier.weight(1f))
@@ -305,16 +262,9 @@ fun NowPlaying(
                         }
 
                         // Share membuka lembar berbagi Android.
-                        SmallButton(active = false, onClick = {
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, item.title)
-                                putExtra(Intent.EXTRA_TEXT, "${item.title} — ${item.uploader}")
-                            }
-                            runCatching {
-                                context.startActivity(Intent.createChooser(send, "Share"))
-                            }
-                        }) { ShareGlyph(it, size = 20.dp) }
+                        SmallButton(active = false, onClick = { shareText(context, item.title, item.uploader) }) {
+                            ShareGlyph(it, size = 20.dp)
+                        }
 
                         SmallButton(active = downloaded, onClick = onToggleDownload) {
                             if (downloaded) DownloadOffGlyph(it, size = 20.dp) else DownloadTrayGlyph(it, size = 20.dp)

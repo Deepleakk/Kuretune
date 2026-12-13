@@ -79,6 +79,7 @@ fun CollectionScreen(
     detail: CollectionDetail,
     onBack: () -> Unit,
     onOpen: (Item) -> Unit,
+    onOpenMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var query by remember(detail) { mutableStateOf("") }
@@ -133,12 +134,14 @@ fun CollectionScreen(
                     detail = detail,
                     onBack = onBack,
                     onToggleSearch = { searchOpen = !searchOpen },
+                    onOpenMenu = onOpenMenu,
                 )
             } else {
                 CompactHeader(
                     title = detail.title,
                     onBack = onBack,
                     onToggleSearch = { searchOpen = !searchOpen },
+                    onOpenMenu = onOpenMenu,
                 )
             }
 
@@ -206,7 +209,12 @@ fun CollectionScreen(
 /* ---------- Kepala ---------- */
 
 @Composable
-private fun HeroBlock(detail: CollectionDetail, onBack: () -> Unit, onToggleSearch: () -> Unit) {
+private fun HeroBlock(
+    detail: CollectionDetail,
+    onBack: () -> Unit,
+    onToggleSearch: () -> Unit,
+    onOpenMenu: () -> Unit,
+) {
     val seconds = detail.tracks.sumOf { it.durationSec }
 
     Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
@@ -236,8 +244,7 @@ private fun HeroBlock(detail: CollectionDetail, onBack: () -> Unit, onToggleSear
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             RoundIcon(onClick = onToggleSearch) { SearchLineGlyph(it) }
-            // Titik tiga sengaja belum bisa ditekan.
-            RoundIcon(onClick = null) { DotsGlyph(it) }
+            RoundIcon(onClick = onOpenMenu) { DotsGlyph(it) }
         }
 
         Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
@@ -262,7 +269,12 @@ private fun HeroBlock(detail: CollectionDetail, onBack: () -> Unit, onToggleSear
 }
 
 @Composable
-private fun CompactHeader(title: String, onBack: () -> Unit, onToggleSearch: () -> Unit) {
+private fun CompactHeader(
+    title: String,
+    onBack: () -> Unit,
+    onToggleSearch: () -> Unit,
+    onOpenMenu: () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -284,7 +296,7 @@ private fun CompactHeader(title: String, onBack: () -> Unit, onToggleSearch: () 
         )
         RoundIcon(onClick = onToggleSearch) { SearchLineGlyph(it) }
         Spacer(Modifier.width(8.dp))
-        RoundIcon(onClick = null) { DotsGlyph(it) }
+        RoundIcon(onClick = onOpenMenu) { DotsGlyph(it) }
     }
 }
 
